@@ -104,7 +104,7 @@ export function Layout() {
     <div className="min-h-svh lg:flex">
       <SkipLink />
       <aside
-        className={`sticky top-0 flex h-svh shrink-0 flex-col gap-1 border-e bg-sidebar p-3 text-sidebar-foreground max-lg:hidden ${collapsed ? "w-17.25" : "w-66 compact:w-56"}`}
+        className={`sticky top-0 flex h-svh shrink-0 flex-col gap-1 border-e bg-sidebar p-3 pt-1.5 text-sidebar-foreground max-lg:hidden ${collapsed ? "w-17.25" : "w-66 compact:w-56"}`}
       >
         <div className="flex h-11 items-center justify-between gap-1">
           {!collapsed && (
@@ -155,50 +155,60 @@ export function Layout() {
             <NavigationList groups={groups} />
           </>
         )}
-        <Account vertical={collapsed} />
       </aside>
 
-      <header className="sticky top-0 z-10 border-b bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:hidden">
-        <div className="flex h-14 items-center gap-1 px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("打开菜单")}
-            onClick={() => setDrawer(true)}
-          >
-            <Menu className="size-5" />
-          </Button>
-          <Brand className="flex-1" name={site?.name} logo={site?.logo_url} />
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("搜索菜单")}
-            onClick={search}
-          >
-            <Search className="size-5" />
-          </Button>
-        </div>
-      </header>
-      <NavigationDrawer
-        open={drawer}
-        title={site?.name ?? ""}
-        groups={groups}
-        footer={<Account onNavigate={() => setDrawer(false)} />}
-        onOpenChange={setDrawer}
-      />
+      <div className="min-w-0 lg:flex-1">
+        <header className="sticky top-0 z-10 border-b bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:bg-sidebar">
+          <div className="flex h-14 items-center justify-end gap-1 px-2 lg:px-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label={t("打开菜单")}
+              onClick={() => setDrawer(true)}
+            >
+              <Menu className="size-5" />
+            </Button>
+            <Brand
+              className="flex-1 lg:hidden"
+              name={site?.name}
+              logo={site?.logo_url}
+            />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="lg:hidden"
+              aria-label={t("搜索菜单")}
+              onClick={search}
+            >
+              <Search className="size-5" />
+            </Button>
+            <Account className="max-sm:hidden" />
+          </div>
+        </header>
+        <NavigationDrawer
+          open={drawer}
+          title={site?.name ?? ""}
+          groups={groups}
+          footer={
+            <Account className="sm:hidden" onNavigate={() => setDrawer(false)} />
+          }
+          onOpenChange={setDrawer}
+        />
 
-      <main
-        id="main"
-        tabIndex={-1}
-        className="min-w-0 flex-1 py-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none lg:p-6"
-      >
-        <div className="mx-auto max-w-[100rem]">
-          <Suspense fallback={<Loading />}>
-            {/* 页面回复或关闭工单后调用，立即更新导航上的数量 */}
-            <Outlet context={waiting.refresh} />
-          </Suspense>
-        </div>
-      </main>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-w-0 flex-1 py-4 pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] outline-none lg:p-6"
+        >
+          <div className="mx-auto max-w-[100rem]">
+            <Suspense fallback={<Loading />}>
+              {/* 页面回复或关闭工单后调用，立即更新导航上的数量 */}
+              <Outlet context={waiting.refresh} />
+            </Suspense>
+          </div>
+        </main>
+      </div>
 
       {Palette && <Palette onClose={() => setPalette(undefined)} />}
     </div>
@@ -225,16 +235,17 @@ function nameHint(control: ReactElement, name: string) {
   )
 }
 
+// 手机竖屏的顶栏放不下，放在抽屉底部
 function Account({
-  vertical = false,
+  className,
   onNavigate,
 }: {
-  vertical?: boolean
+  className: string
   onNavigate?: () => void
 }) {
   const navigate = useNavigate()
   return (
-    <div className={`flex gap-1 ${vertical ? "flex-col items-center" : ""}`}>
+    <div className={`flex gap-1 ${className}`}>
       <Preferences />
       <Button
         nativeButton={false}

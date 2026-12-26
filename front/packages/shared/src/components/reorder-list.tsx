@@ -60,7 +60,7 @@ export default function ReorderList({
 
   return (
     <>
-      <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-5 mb-3 flex flex-wrap items-center justify-end gap-2 bg-background py-2 lg:top-0">
+      <div className="sticky top-[calc(env(safe-area-inset-top)+3.5rem)] z-5 mb-3 flex flex-wrap items-center justify-end gap-2 bg-background py-2">
         <FormError>{error}</FormError>
         <Button variant="outline" disabled={pending} onClick={onCancel}>
           {t("取消")}

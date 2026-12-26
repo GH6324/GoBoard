@@ -23,7 +23,7 @@ import { usePrivateConfig, useSiteConfig } from "./site-config"
 const tabClass =
   "relative flex h-14 min-w-0 flex-col items-center justify-center gap-1 px-1 text-xs text-muted-foreground -outline-offset-2 aria-[current=page]:font-medium aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-primary"
 
-// 1024px 以上为侧栏；手机竖屏为底部栏加“更多”；介于两者之间用顶栏的菜单按钮打开抽屉
+// 顶栏始终显示。1024px 以上另有侧栏；手机竖屏为底部栏加“更多”；介于两者之间用顶栏的菜单按钮打开抽屉
 export function Layout() {
   const [open, setOpen] = useState(false)
   const config = useSiteConfig()
@@ -66,10 +66,10 @@ export function Layout() {
   }, [config])
 
   return (
-    <div className="flex min-h-svh max-lg:flex-col">
+    <div className="flex min-h-svh">
       <Background url={config?.appearance.background_url} />
       <SkipLink />
-      <aside className="sticky top-0 flex h-svh w-56 shrink-0 flex-col gap-1 border-e bg-sidebar p-3 text-sidebar-foreground max-lg:hidden">
+      <aside className="sticky top-0 flex h-svh w-56 shrink-0 flex-col gap-1 border-e bg-sidebar p-3 pt-1.5 text-sidebar-foreground max-lg:hidden">
         <Link
           to="/"
           className="flex h-11 max-w-full items-center self-start rounded-sm px-3"
@@ -77,80 +77,79 @@ export function Layout() {
           <Brand name={config?.name} logo={config?.logo_url} />
         </Link>
         <NavigationList groups={groups} />
-        <div className="flex gap-1">
-          <Account />
-        </div>
       </aside>
 
-      <header className="sticky top-0 z-10 border-b bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:hidden">
-        <div className="flex h-14 items-center gap-1 px-2">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative max-sm:hidden"
-            onClick={() => setOpen(true)}
-          >
-            <Menu className="size-5" />
-            <span className="sr-only">{t("打开菜单")}</span>
-            {hidden}
-          </Button>
-          <Link
-            to="/"
-            className="me-auto flex h-11 min-w-0 items-center rounded-sm px-2"
-          >
-            <Brand name={config?.name} logo={config?.logo_url} />
-          </Link>
-          <Account />
-        </div>
-      </header>
-      <NavigationDrawer
-        open={open}
-        title={config?.name ?? ""}
-        groups={groups}
-        onOpenChange={setOpen}
-      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-10 border-b bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] lg:bg-sidebar">
+          <div className="flex h-14 items-center justify-end gap-1 px-2 lg:px-6">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="relative max-sm:hidden lg:hidden"
+              onClick={() => setOpen(true)}
+            >
+              <Menu className="size-5" />
+              <span className="sr-only">{t("打开菜单")}</span>
+              {hidden}
+            </Button>
+            <Link
+              to="/"
+              className="me-auto flex h-11 min-w-0 items-center rounded-sm px-2 lg:hidden"
+            >
+              <Brand name={config?.name} logo={config?.logo_url} />
+            </Link>
+            <Account />
+          </div>
+        </header>
+        <NavigationDrawer
+          open={open}
+          title={config?.name ?? ""}
+          groups={groups}
+          onOpenChange={setOpen}
+        />
 
-      <main
-        id="main"
-        tabIndex={-1}
-        className="min-w-0 flex-1 py-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] outline-none lg:p-6"
-      >
-        <div className="mx-auto max-w-6xl">
-          <Suspense fallback={<Loading />}>
-            {/* 页面查看新回复后调用，立即更新导航上的数量 */}
-            <Outlet context={unread.refresh} />
-          </Suspense>
-          <CustomHtml />
-        </div>
-      </main>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-w-0 flex-1 py-4 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] outline-none lg:p-6"
+        >
+          <div className="mx-auto max-w-6xl">
+            <Suspense fallback={<Loading />}>
+              {/* 页面查看新回复后调用，立即更新导航上的数量 */}
+              <Outlet context={unread.refresh} />
+            </Suspense>
+            <CustomHtml />
+          </div>
+        </main>
 
-      <nav
-        aria-label={t("主导航")}
-        className="sticky bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden"
-      >
-        {primary.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end={to === "/"} className={tabClass}>
-            <Icon className="size-5" aria-hidden />
-            <span className="max-w-full truncate">{t(label)}</span>
-          </NavLink>
-        ))}
-        {secondary.length > 0 && (
-          <button
-            type="button"
-            className={tabClass}
-            aria-current={
-              secondary.some(({ to }) => `${pathname}/`.startsWith(`${to}/`))
-                ? "page"
-                : undefined
-            }
-            onClick={() => setOpen(true)}
-          >
-            <Ellipsis className="size-5" aria-hidden />
-            <span className="max-w-full truncate">{t("更多")}</span>
-            {hidden}
-          </button>
-        )}
-      </nav>
+        <nav
+          aria-label={t("主导航")}
+          className="sticky bottom-0 z-10 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden"
+        >
+          {primary.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === "/"} className={tabClass}>
+              <Icon className="size-5" aria-hidden />
+              <span className="max-w-full truncate">{t(label)}</span>
+            </NavLink>
+          ))}
+          {secondary.length > 0 && (
+            <button
+              type="button"
+              className={tabClass}
+              aria-current={
+                secondary.some(({ to }) => `${pathname}/`.startsWith(`${to}/`))
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => setOpen(true)}
+            >
+              <Ellipsis className="size-5" aria-hidden />
+              <span className="max-w-full truncate">{t("更多")}</span>
+              {hidden}
+            </button>
+          )}
+        </nav>
+      </div>
     </div>
   )
 }

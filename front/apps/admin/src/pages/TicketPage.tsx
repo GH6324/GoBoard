@@ -94,7 +94,7 @@ function UserSummary({ user }: { user: User }) {
     <Card
       role="region"
       aria-label={t("用户信息")}
-      className="lg:sticky lg:top-6 lg:order-last"
+      className="lg:sticky lg:top-20 lg:order-last"
     >
       <CardContent className="grid gap-3">
         <Link
