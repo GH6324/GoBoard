@@ -32,7 +32,7 @@ func (h *Handler) registerConfig(r *gin.Engine) {
 	for file, contentType := range map[service.ConfigFile]string{
 		service.RoutesFile: "application/toml; charset=utf-8", service.DNSFile: "application/yaml; charset=utf-8",
 	} {
-		r.GET("/soga/config/nodes/:token/"+string(file), h.configFile(file, contentType))
+		r.GET("/node/config/nodes/:token/"+string(file), h.configFile(file, contentType))
 	}
 }
 

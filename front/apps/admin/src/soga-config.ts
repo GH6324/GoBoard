@@ -48,7 +48,7 @@ export class SogaConfig {
     this.params = params
   }
 
-  // panelUrl 形如 https://www.example.com/soga/，target 是指定节点的参数
+  // panelUrl 形如 https://www.example.com/node/，target 是指定节点的参数
   static forTarget({
     panelUrl,
     key,

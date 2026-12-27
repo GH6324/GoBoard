@@ -21,7 +21,7 @@ export class GoBoardNodeConfig {
     this.params = params
   }
 
-  // panelUrl 形如 https://www.example.com/soga/，cert 只在节点使用 TLS 时提供
+  // panelUrl 形如 https://www.example.com/node/，cert 只在节点使用 TLS 时提供
   static forServer({
     panelUrl,
     key,

@@ -52,7 +52,7 @@ export function NodeIntegration({
   const [program, setProgram] = useState<Program>(
     supported ? "goboard-node" : "soga"
   )
-  const [url, setUrl] = useState(`${siteUrl || window.location.origin}/soga/`)
+  const [url, setUrl] = useState(`${siteUrl || window.location.origin}/node/`)
   const [license, setLicense] = useState("")
   const [cert, setCert] = useState<CertFields>({
     mode: usesTls ? "http" : "none",

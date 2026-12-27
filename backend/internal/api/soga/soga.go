@@ -53,7 +53,7 @@ func NewHandler(nodes *service.Nodes, loads *service.Loads, tracker *online.Trac
 
 func (h *Handler) Register(r *gin.Engine) {
 	h.registerConfig(r)
-	g := r.Group("/soga/api/v1", h.authenticate)
+	g := r.Group("/node/api/v1", h.authenticate)
 	g.GET("/node", h.get(func(_ *gin.Context, s *db.Server) (*service.Payload, error) {
 		return h.nodes.Config(s)
 	}))
