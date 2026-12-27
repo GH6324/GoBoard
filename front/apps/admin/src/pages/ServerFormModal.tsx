@@ -1,9 +1,6 @@
+import { Tabs } from "@base-ui/react/tabs"
 import { Button } from "@goboard/shared/components/button"
-import {
-  FormModal,
-  Modal,
-  ModalBody,
-} from "@goboard/shared/components/dialog"
+import { FormModal, Modal, ModalBody } from "@goboard/shared/components/dialog"
 import {
   CheckboxField,
   FormError,
@@ -21,7 +18,8 @@ import { ApiError } from "@goboard/shared/lib/api-client"
 import { msg, t } from "@goboard/shared/lib/i18n"
 import { protocolNames, type Protocol } from "@goboard/shared/lib/protocol"
 import { ArrowRight, ChevronDown, Plus, Sparkles, Trash2 } from "lucide-react"
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
+import { flushSync } from "react-dom"
 
 import { groupsApi, type Group } from "../api/groups"
 import {
@@ -135,8 +133,6 @@ interface EditorProps {
   form: ServerForm
   set: (patch: Partial<ServerFields>) => void
   bind: (name: Exclude<TextField, "protocol">) => BoundProps
-  // 最近一次保存失败的原因
-  failure: string
 }
 
 function ServerEditor({
@@ -148,7 +144,8 @@ function ServerEditor({
   onClose,
 }: ServerFormProps & { server?: ServerDetail }) {
   const [form, setForm] = useState(() => ServerForm.from(server))
-  const [failure, setFailure] = useState("")
+  const [tab, setTab] = useState("basic")
+  const panels = useRef<HTMLDivElement>(null)
   const parenting = useAction()
   const { fields } = form
   const set = (patch: Partial<ServerFields>) =>
@@ -157,12 +154,27 @@ function ServerEditor({
     value: fields[name],
     onChange: (event) => set({ [name]: event.target.value }),
   })
-  const editor = { form, set, bind, failure }
+  const editor = { form, set, bind }
+
+  const sections = [
+    { value: "basic", label: t("基本信息") },
+    ...(form.isChild ? [] : [{ value: "protocol", label: t("协议配置") }]),
+    { value: "client", label: t("客户端", { context: "node" }) },
+    { value: "billing", label: form.isChild ? t("权限组") : t("权限与计费") },
+  ]
 
   const isParent = servers.some(({ parent_id }) => parent_id === server?.id)
   const parents = servers.filter(
     ({ id, parent_id }) => parent_id === null && id !== server?.id
   )
+
+  function reveal(field: Element) {
+    const section =
+      field.closest<HTMLElement>("[data-section]")?.dataset.section
+    if (section) setTab(section)
+    const details = field.closest("details")
+    if (details) details.open = true
+  }
 
   function selectParent(value: string) {
     if (value === "") return setForm((form) => form.withoutParent())
@@ -175,10 +187,9 @@ function ServerEditor({
   return (
     <FormModal
       title={server ? t("编辑节点") : t("新建节点")}
-      className="max-w-3xl"
+      className="top-[max(2rem,50dvh-24rem)] max-h-[min(48rem,100dvh-4rem)] max-w-3xl translate-y-0"
       onClose={onClose}
       onSubmit={async (values) => {
-        setFailure("")
         try {
           const input = form.with({ tags: values.list("tags") }).toInput()
           if (server) {
@@ -189,143 +200,212 @@ function ServerEditor({
             onDone(id)
           }
         } catch (error) {
-          setFailure(ApiError.messageOf(error))
+          const message = ApiError.messageOf(error).toLowerCase()
+          let match: Element | undefined
+          let length = 0
+          // 取最长匹配，避免「倍率」抢先匹配「时段倍率」。括号内的补充说明不出现在错误里。
+          for (const label of panels.current?.querySelectorAll(
+            "label, summary, legend"
+          ) ?? []) {
+            const name = label.textContent
+              .split(/[（(]/)[0]!
+              .trim()
+              .toLowerCase()
+            if (name.length > length && message.includes(name)) {
+              match = label
+              length = name.length
+            }
+          }
+          if (match) reveal(match)
           throw error
         }
       }}
     >
-      <InputField label={t("名称")} maxLength={64} required {...bind("name")} />
-      {parents.length > 0 && !isParent && (
-        <div className="grid content-start gap-2">
-          <SelectField
-            label={t("父节点")}
-            value={fields.parentId ?? ""}
-            disabled={parenting.pending}
-            onChange={(event) => selectParent(event.target.value)}
-          >
-            <option value="">{t("无，独立对接")}</option>
-            {parents.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </SelectField>
-          <FormError>{parenting.error}</FormError>
-        </div>
-      )}
-      {form.isChild ? (
-        <p className="text-sm text-muted-foreground sm:col-span-2">
-          {t(
-            "子节点使用父节点的协议、监听端口和倍率，流量计入父节点；这里只设置名称、地址和客户端参数。"
-          )}
-        </p>
-      ) : (
-        <SelectField
-          label={t("协议")}
-          value={fields.protocol}
-          onChange={(event) =>
-            set({ protocol: event.target.value as Protocol })
+      <Tabs.Root
+        ref={panels}
+        value={tab}
+        onValueChange={setTab}
+        className="min-w-0 sm:col-span-2"
+        onInvalidCapture={(event) => {
+          // 浏览器在校验结束后立即聚焦首个无效字段。
+          const first = event.currentTarget.querySelector(
+            "input:invalid, select:invalid, textarea:invalid"
+          )
+          if (event.target !== first) {
+            event.preventDefault()
+            return
           }
+          flushSync(() => reveal(first))
+        }}
+      >
+        <Tabs.List
+          aria-label={server ? t("编辑节点") : t("新建节点")}
+          className="sticky -top-4 z-10 mb-4 flex overflow-x-auto border-b bg-popover [scrollbar-width:none]"
         >
-          {Object.entries(protocolNames).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      <InputField
-        label={t("连接地址")}
-        placeholder="hk1.example.com"
-        autoCapitalize="none"
-        autoComplete="off"
-        spellCheck={false}
-        required
-        {...bind("host")}
-      />
-      {form.isChild ? (
-        <PortField label={t("连接端口")} {...bind("port")} />
-      ) : (
-        <>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
-            <PortField label={t("连接端口")} {...bind("port")} />
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t("监听端口使用连接端口")}
-              title={t("监听端口使用连接端口")}
-              disabled={fields.port === fields.nodePort}
-              onClick={() => set({ nodePort: fields.port })}
+          {sections.map(({ value, label }) => (
+            <Tabs.Tab
+              key={value}
+              value={value}
+              className="min-h-11 shrink-0 cursor-pointer border-b-2 border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground -outline-offset-2 hover:text-foreground aria-selected:border-primary aria-selected:font-medium aria-selected:text-primary sm:px-4"
             >
-              <ArrowRight className="rtl:rotate-180" />
-            </Button>
-            <PortField label={t("监听端口")} {...bind("nodePort")} />
+              {label}
+            </Tabs.Tab>
+          ))}
+        </Tabs.List>
+        <Panel value="basic">
+          <InputField
+            label={t("名称")}
+            maxLength={64}
+            required
+            {...bind("name")}
+          />
+          {parents.length > 0 && !isParent && (
+            <div className="grid content-start gap-2">
+              <SelectField
+                label={t("父节点")}
+                value={fields.parentId ?? ""}
+                disabled={parenting.pending}
+                onChange={(event) => selectParent(event.target.value)}
+              >
+                <option value="">{t("无，独立对接")}</option>
+                {parents.map(({ id, name }) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </SelectField>
+              <FormError>{parenting.error}</FormError>
+            </div>
+          )}
+          {form.isChild && (
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              {t(
+                "子节点使用父节点的协议、监听端口和倍率，流量计入父节点；这里只设置名称、地址和客户端参数。"
+              )}
+            </p>
+          )}
+          <InputField
+            label={t("连接地址")}
+            placeholder="hk1.example.com"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            required
+            {...bind("host")}
+          />
+          {form.isChild ? (
+            <PortField label={t("连接端口")} {...bind("port")} />
+          ) : (
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+              <PortField label={t("连接端口")} {...bind("port")} />
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("监听端口使用连接端口")}
+                title={t("监听端口使用连接端口")}
+                disabled={fields.port === fields.nodePort}
+                onClick={() => set({ nodePort: fields.port })}
+              >
+                <ArrowRight className="rtl:rotate-180" />
+              </Button>
+              <PortField label={t("监听端口")} {...bind("nodePort")} />
+            </div>
+          )}
+          <TagsField
+            label={t("标签")}
+            name="tags"
+            maxLength={64}
+            defaultValues={fields.tags}
+          />
+          <div className="flex flex-wrap items-end gap-x-6">
+            <CheckboxField
+              label={t("启用")}
+              checked={fields.enabled}
+              onChange={(event) => set({ enabled: event.target.checked })}
+            />
+            <CheckboxField
+              label={t("对用户显示")}
+              checked={fields.visible}
+              onChange={(event) => set({ visible: event.target.checked })}
+            />
           </div>
-          <RateField label={t("倍率")} {...bind("rate")} />
-        </>
-      )}
-      <TagsField
-        label={t("标签")}
-        name="tags"
-        maxLength={64}
-        defaultValues={fields.tags}
-      />
-      <div className="flex flex-wrap items-end gap-x-6">
-        <CheckboxField
-          label={t("启用")}
-          checked={fields.enabled}
-          onChange={(event) => set({ enabled: event.target.checked })}
-        />
-        <CheckboxField
-          label={t("对用户显示")}
-          checked={fields.visible}
-          onChange={(event) => set({ visible: event.target.checked })}
-        />
-      </div>
+        </Panel>
+        {!form.isChild && (
+          <Panel value="protocol">
+            <SelectField
+              fieldClassName="sm:col-span-2 grid-cols-[auto_1fr] items-center rounded-lg bg-muted p-3"
+              label={t("协议")}
+              value={fields.protocol}
+              onChange={(event) =>
+                set({ protocol: event.target.value as Protocol })
+              }
+            >
+              {Object.entries(protocolNames).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </SelectField>
 
-      <Section title={t("权限组")}>
-        {groups.length > 0 && (
-          <div className="grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
-            {groups.map((group) => (
-              <CheckboxField
-                key={group.id}
-                label={group.name}
-                checked={fields.groupIds.includes(group.id)}
-                onChange={(event) =>
-                  set({
-                    groupIds: event.target.checked
-                      ? [...fields.groupIds, group.id]
-                      : fields.groupIds.filter((id) => id !== group.id),
-                  })
-                }
-              />
-            ))}
-          </div>
+            <ProtocolSection {...editor} />
+            <AdvancedSection {...editor} />
+          </Panel>
         )}
-        <NewGroup
-          onCreated={(id) => {
-            setForm((form) =>
-              form.with({ groupIds: [...form.fields.groupIds, id] })
-            )
-            onGroupCreated()
-          }}
-        />
-      </Section>
-
-      {!form.isChild && (
-        <>
-          <ProtocolSection {...editor} />
-          <AdvancedSection {...editor} />
-        </>
-      )}
-      <ClientSection {...editor} />
-      {!form.isChild && (
-        <>
-          <RateRangesSection {...editor} />
-          <LimitSection {...editor} existing={server !== undefined} />
-        </>
-      )}
+        <Panel value="client">
+          <ClientSection {...editor} />
+        </Panel>
+        <Panel value="billing">
+          <Section title={t("权限组")}>
+            {groups.length > 0 && (
+              <div className="grid gap-x-4 sm:col-span-2 sm:grid-cols-2">
+                {groups.map((group) => (
+                  <CheckboxField
+                    key={group.id}
+                    label={group.name}
+                    checked={fields.groupIds.includes(group.id)}
+                    onChange={(event) =>
+                      set({
+                        groupIds: event.target.checked
+                          ? [...fields.groupIds, group.id]
+                          : fields.groupIds.filter((id) => id !== group.id),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            <NewGroup
+              onCreated={(id) => {
+                setForm((form) =>
+                  form.with({ groupIds: [...form.fields.groupIds, id] })
+                )
+                onGroupCreated()
+              }}
+            />
+          </Section>
+          {!form.isChild && (
+            <>
+              <RateField label={t("倍率")} {...bind("rate")} />
+              <RateRangesSection {...editor} />
+              <LimitSection {...editor} existing={server !== undefined} />
+            </>
+          )}
+        </Panel>
+      </Tabs.Root>
     </FormModal>
+  )
+}
+
+function Panel({ value, children }: { value: string; children: ReactNode }) {
+  return (
+    <Tabs.Panel
+      keepMounted
+      value={value}
+      data-section={value}
+      className="grid min-w-0 gap-4 outline-none [&[hidden]]:hidden sm:grid-cols-2 [&_input]:scroll-mt-16 [&_select]:scroll-mt-16 [&_textarea]:scroll-mt-16"
+    >
+      {children}
+    </Tabs.Panel>
   )
 }
 
@@ -370,79 +450,126 @@ function ProtocolSection({ form, set, bind }: EditorProps) {
   const { fields } = form
   const reality = form.usesReality
   return (
-    <Section title={t("协议配置")}>
-      <OptionField
-        label="TLS"
-        options={ServerForm.tlsTypes(fields.protocol)}
-        {...bind("tlsType")}
-      />
-      <OptionField
-        label={t("传输方式")}
-        options={ServerForm.streamTypes(fields.protocol, fields.tlsType)}
-        labels={
-          reality ? { grpc: msg("gRPC（使用 soga 时需要 3.0）") } : undefined
+    <>
+      <Section
+        title={
+          fields.protocol === "shadowsocks"
+            ? t("加密设置")
+            : fields.protocol === "hysteria"
+              ? t("安全设置")
+              : t("传输与安全")
         }
-        {...bind("streamType")}
-      />
-      {form.usesPath && (
-        <InputField
-          label={t("传输路径")}
-          placeholder="/ws"
-          required
-          {...code}
-          {...bind("path")}
+      >
+        <OptionField
+          label="TLS"
+          options={ServerForm.tlsTypes(fields.protocol)}
+          {...bind("tlsType")}
         />
-      )}
-      {fields.streamType === "grpc" && (
-        <InputField
-          label={t("gRPC 服务名")}
-          required
-          {...code}
-          {...bind("serviceName")}
+        <OptionField
+          label={t("传输方式")}
+          options={ServerForm.streamTypes(fields.protocol, fields.tlsType)}
+          labels={
+            reality ? { grpc: msg("gRPC（使用 soga 时需要 3.0）") } : undefined
+          }
+          {...bind("streamType")}
         />
-      )}
-      {fields.streamType === "xhttp" && (
-        <>
+        {form.usesPath && (
           <InputField
-            label={t("XHTTP 路径")}
-            placeholder="/xhttp"
+            label={t("传输路径")}
+            placeholder="/ws"
             required
             {...code}
-            {...bind("xhttpPath")}
+            {...bind("path")}
           />
+        )}
+        {fields.streamType === "grpc" && (
           <InputField
-            label="XHTTP Host" // i18n-ignore
-            placeholder={t("可留空")}
+            label={t("gRPC 服务名")}
+            required
             {...code}
-            {...bind("xhttpHost")}
+            {...bind("serviceName")}
           />
+        )}
+        {fields.streamType === "xhttp" && (
+          <>
+            <InputField
+              label={t("XHTTP 路径")}
+              placeholder="/xhttp"
+              required
+              {...code}
+              {...bind("xhttpPath")}
+            />
+            <InputField
+              label="XHTTP Host" // i18n-ignore
+              placeholder={t("可留空")}
+              {...code}
+              {...bind("xhttpHost")}
+            />
+            <OptionField
+              label={t("XHTTP 模式")}
+              options={xhttpModes}
+              {...bind("xhttpMode")}
+            />
+          </>
+        )}
+        {form.usesSni && (
+          <InputField
+            label="SNI"
+            placeholder={reality ? t("留空使用第一个域名") : "hk1.example.com"}
+            required={!reality}
+            {...code}
+            {...bind("sni")}
+          />
+        )}
+        {form.usesFlow && (
+          <SelectField
+            label="Flow" // i18n-ignore
+            {...bind("flow")}
+          >
+            <option value="">{t("无")}</option>
+            <option value="xtls-rprx-vision">xtls-rprx-vision</option>
+          </SelectField>
+        )}
+        {fields.protocol === "shadowsocks" && (
+          <SelectField
+            label={t("加密方式")}
+            value={fields.cipher}
+            onChange={(event) =>
+              // 不同加密方式的密钥长度不同，切换后重新生成
+              set({ cipher: event.target.value, password: "" })
+            }
+          >
+            {ciphers.map((cipher) => (
+              <option key={cipher} value={cipher}>
+                {cipher}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        {form.usesServerPassword && (
+          <Generated
+            kind="shadowsocks"
+            param={fields.cipher}
+            label={t("生成节点密码")}
+            onDone={(keys) => set({ password: keys.password })}
+          >
+            <SecretField
+              label={t("节点密码")}
+              placeholder={t("留空自动生成")}
+              {...bind("password")}
+            />
+          </Generated>
+        )}
+        {fields.protocol === "mieru" && (
           <OptionField
-            label={t("XHTTP 模式")}
-            options={xhttpModes}
-            {...bind("xhttpMode")}
+            label={t("传输方式")}
+            options={["TCP", "UDP"]}
+            {...bind("transport")}
           />
-        </>
-      )}
-      {form.usesSni && (
-        <InputField
-          label="SNI"
-          placeholder={reality ? t("留空使用第一个域名") : "hk1.example.com"}
-          required={!reality}
-          {...code}
-          {...bind("sni")}
-        />
-      )}
-      {form.usesFlow && (
-        <SelectField
-          label="Flow" // i18n-ignore
-          {...bind("flow")}
-        >
-          <option value="">{t("无")}</option>
-          <option value="xtls-rprx-vision">xtls-rprx-vision</option>
-        </SelectField>
-      )}
+        )}
+      </Section>
       {reality && (
-        <>
+        <Section title="Reality">
           <InputField
             label={t("Reality 目标地址")}
             placeholder="www.example.com:443"
@@ -484,74 +611,48 @@ function ProtocolSection({ form, set, bind }: EditorProps) {
               {...bind("shortIds")}
             />
           </Generated>
-        </>
+        </Section>
       )}
-      {fields.protocol === "shadowsocks" && (
-        <SelectField
-          label={t("加密方式")}
-          value={fields.cipher}
-          onChange={(event) =>
-            // 不同加密方式的密钥长度不同，切换后重新生成
-            set({ cipher: event.target.value, password: "" })
-          }
-        >
-          {ciphers.map((cipher) => (
-            <option key={cipher} value={cipher}>
-              {cipher}
-            </option>
-          ))}
-        </SelectField>
-      )}
-      {form.usesServerPassword && (
-        <Generated
-          kind="shadowsocks"
-          param={fields.cipher}
-          label={t("生成节点密码")}
-          onDone={(keys) => set({ password: keys.password })}
-        >
-          <SecretField
-            label={t("节点密码")}
-            placeholder={t("留空自动生成")}
-            {...bind("password")}
+      {ServerForm.obfsTypes(fields.protocol).length > 0 && (
+        <Section title={t("混淆设置")}>
+          <OptionField
+            label={t("混淆")}
+            options={ServerForm.obfsTypes(fields.protocol)}
+            {...bind("obfs")}
           />
-        </Generated>
-      )}
-      <OptionField
-        label={t("混淆")}
-        options={ServerForm.obfsTypes(fields.protocol)}
-        {...bind("obfs")}
-      />
-      {fields.obfs.startsWith("simple_obfs") && (
-        <InputField
-          label={t("混淆域名")}
-          required
-          {...code}
-          {...bind("obfsHost")}
-        />
-      )}
-      {fields.obfs === "simple_obfs_http" && (
-        <InputField
-          label={t("混淆路径")}
-          placeholder={t("可留空")}
-          {...code}
-          {...bind("path")}
-        />
-      )}
-      {fields.obfs === "salamander" && (
-        <Generated
-          kind="obfs_password"
-          label={t("生成混淆密码")}
-          onDone={(keys) => set({ obfsPassword: keys.obfs_password })}
-        >
-          <SecretField
-            label={t("混淆密码")}
-            placeholder={t("留空自动生成")}
-            {...bind("obfsPassword")}
-          />
-        </Generated>
+          {fields.obfs.startsWith("simple_obfs") && (
+            <InputField
+              label={t("混淆域名")}
+              required
+              {...code}
+              {...bind("obfsHost")}
+            />
+          )}
+          {fields.obfs === "simple_obfs_http" && (
+            <InputField
+              label={t("混淆路径")}
+              placeholder={t("可留空")}
+              {...code}
+              {...bind("path")}
+            />
+          )}
+          {fields.obfs === "salamander" && (
+            <Generated
+              kind="obfs_password"
+              label={t("生成混淆密码")}
+              onDone={(keys) => set({ obfsPassword: keys.obfs_password })}
+            >
+              <SecretField
+                label={t("混淆密码")}
+                placeholder={t("留空自动生成")}
+                {...bind("obfsPassword")}
+              />
+            </Generated>
+          )}
+        </Section>
       )}
       {fields.protocol === "hysteria" && (
-        <>
+        <Section title={t("节点带宽")}>
           <NumberField
             label={t("节点上行带宽")}
             max={1_000_000}
@@ -566,21 +667,14 @@ function ProtocolSection({ form, set, bind }: EditorProps) {
             placeholder={t("不限")}
             {...bind("downMbps")}
           />
-        </>
+        </Section>
       )}
-      {fields.protocol === "mieru" && (
-        <OptionField
-          label={t("传输方式")}
-          options={["TCP", "UDP"]}
-          {...bind("transport")}
-        />
-      )}
-    </Section>
+    </>
   )
 }
 
 // 大多数节点不需要的服务端参数
-function AdvancedSection({ form, set, bind, failure }: EditorProps) {
+function AdvancedSection({ form, set, bind }: EditorProps) {
   const { fields } = form
   const [outer, setOuter] = useState("")
   const vless = fields.protocol === "vless"
@@ -594,7 +688,6 @@ function AdvancedSection({ form, set, bind, failure }: EditorProps) {
       // 切换协议后按新协议的内容决定是否展开
       key={fields.protocol}
       title={t("高级协议参数")}
-      failure={failure}
       open={[
         form.usesEch && fields.echKey,
         vless && fields.decryption,
@@ -691,14 +784,10 @@ function AdvancedSection({ form, set, bind, failure }: EditorProps) {
 }
 
 // 只影响订阅内容的参数
-function ClientSection({ form, set, bind, failure }: EditorProps) {
+function ClientSection({ form, set, bind }: EditorProps) {
   const { fields } = form
   return (
-    <FoldedSection
-      title={t("客户端参数")}
-      failure={failure}
-      open={form.isChild}
-    >
+    <Section title={t("客户端参数")}>
       {form.showsEntryTls && (
         <CheckboxField
           fieldClassName="sm:col-span-2"
@@ -819,11 +908,11 @@ function ClientSection({ form, set, bind, failure }: EditorProps) {
           onChange={(event) => set({ noEch: event.target.checked })}
         />
       )}
-    </FoldedSection>
+    </Section>
   )
 }
 
-function RateRangesSection({ form, set, failure }: EditorProps) {
+function RateRangesSection({ form, set }: EditorProps) {
   const { rateRanges } = form.fields
   const change = (index: number, patch: Partial<RateRangeFields>) =>
     set({
@@ -835,7 +924,6 @@ function RateRangesSection({ form, set, failure }: EditorProps) {
   return (
     <FoldedSection
       title={t("倍率时段（服务器时间）")}
-      failure={failure}
       open={rateRanges.length > 0}
     >
       {rateRanges.map((range, index) => (
@@ -903,14 +991,12 @@ function LimitSection({
   form,
   set,
   bind,
-  failure,
   existing,
 }: EditorProps & { existing: boolean }) {
   const { fields } = form
   return (
     <FoldedSection
       title={t("限额与节点 ID")}
-      failure={failure}
       open={Boolean(
         fields.speedLimit || fields.trafficLimit || fields.trafficResetDay
       )}
@@ -967,7 +1053,7 @@ function LimitSection({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="grid min-w-0 gap-4 border-t pt-4 sm:col-span-2 sm:grid-cols-2">
+    <fieldset className="grid min-w-0 gap-4 border-t pt-4 first:border-0 first:pt-0 sm:col-span-2 sm:grid-cols-2">
       <legend className="float-left text-sm font-semibold sm:col-span-2">
         {title}
       </legend>
@@ -979,38 +1065,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function FoldedSection({
   title,
   open: initial,
-  failure,
   children,
 }: {
   title: string
   open: boolean
-  // 其中提到了本分区的某一项时展开
-  failure: string
   children: ReactNode
 }) {
   const [open, setOpen] = useState(initial)
-  const details = useRef<HTMLDetailsElement>(null)
-
-  useEffect(() => {
-    const text = failure.toLowerCase()
-    const labels = details.current!.querySelectorAll("label, summary")
-    // 标签括号里的内容是补充说明，错误信息中没有
-    const names = [...labels].map((label) =>
-      label.textContent.split(/[（(]/)[0]!.trim().toLowerCase()
-    )
-    if (names.some((name) => name !== "" && text.includes(name))) setOpen(true)
-  }, [failure])
-
   return (
     <details
-      ref={details}
       className="group min-w-0 border-t pt-2 sm:col-span-2"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
-      // 折叠时浏览器无法定位到其中填写有误的输入框，需要先展开
-      onInvalidCapture={(event) => {
-        event.currentTarget.open = true
-      }}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/60 compact:min-h-9 [&::-webkit-details-marker]:hidden">
         {title}
