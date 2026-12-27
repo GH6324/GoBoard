@@ -10,13 +10,13 @@ import type { ReactNode } from "react"
 import { serversApi, type ServerDetail } from "../api/servers"
 import { settingsApi } from "../api/settings"
 import { LoadChart } from "./LoadChart"
+import { NodeIntegration } from "./NodeIntegration"
 import {
   loadItems,
   ServerRate,
   ServerStateBadge,
   ServerTraffic,
 } from "./server-parts"
-import { SogaIntegration } from "./SogaIntegration"
 
 export function ServerDetailModal({
   id,
@@ -44,18 +44,9 @@ export function ServerDetailModal({
             <div className="grid gap-6 md:grid-cols-2">
               <Status server={server} />
               {server.parent_id === null ? (
-                <SogaIntegration
+                <NodeIntegration
                   siteUrl={siteUrl}
-                  apiKey={server.api_key ?? ""}
-                  configToken={server.config_token ?? ""}
-                  target={[
-                    { key: "node_id", value: String(server.node_id) },
-                    { key: "server_type", value: server.protocol },
-                  ]}
-                  usesTls={
-                    server.protocol === "hysteria" ||
-                    server.config.tls_type === "tls"
-                  }
+                  server={server}
                   onResetConfigToken={async () => {
                     await serversApi.resetConfigToken(id)
                     query.reload()
@@ -63,7 +54,7 @@ export function ServerDetailModal({
                 />
               ) : (
                 <section className="grid min-w-0 content-start gap-3">
-                  <h2 className="font-medium">{t("soga 对接配置")}</h2>
+                  <h2 className="font-medium">{t("对接配置")}</h2>
                   <p className="text-sm wrap-anywhere text-muted-foreground">
                     {t(
                       "子节点通过父节点“{{name}}”对接，流量计入父节点，并按父节点的倍率计费。",

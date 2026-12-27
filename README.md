@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [العربية](README.ar.md)
 
-A management panel for proxy services. Users buy plans and get their subscriptions; administrators manage users, orders and nodes. Nodes run [soga](https://github.com/vaxilu/soga) with the panel type `soga-v1`. The features are modeled on [Xboard](https://github.com/cedar2025/Xboard) and re-implemented in Go and React.
+A management panel for proxy services. Users buy plans and get their subscriptions; administrators manage users, orders and nodes. Nodes run [GoBoardNode](https://github.com/vaxilu/GoBoardNode) or [soga](https://github.com/vaxilu/soga). The features are modeled on [Xboard](https://github.com/cedar2025/Xboard) and re-implemented in Go and React.
 
 ## Features
 
@@ -19,7 +19,7 @@ A management panel for proxy services. Users buy plans and get their subscriptio
 - Linux with systemd, amd64 or arm64
 - MySQL 8.0.19 or later
 - nginx or another reverse proxy that provides HTTPS
-- One or more servers running soga as nodes
+- One or more servers running GoBoardNode or soga as nodes
 
 ## Documentation
 

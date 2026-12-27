@@ -12,12 +12,11 @@ import { msg, t } from "@goboard/shared/lib/i18n"
 import { Eye, EyeOff } from "lucide-react"
 import { useState } from "react"
 
-import {
-  SogaConfig,
-  type CertFields,
-  type CertMode,
-  type SogaParam,
-} from "../soga-config"
+import type { ServerDetail } from "../api/servers"
+import { GoBoardNodeConfig } from "../goboard-node-config"
+import { SogaConfig, type CertFields, type CertMode } from "../soga-config"
+
+type Program = "goboard-node" | "soga"
 
 const certModes: Record<CertMode, string> = {
   none: msg("不设置"),
@@ -34,22 +33,25 @@ const code = {
   spellCheck: false,
 }
 
-// 对接 soga 所需的配置内容与安装命令
-export function SogaIntegration({
+// 对接节点程序所需的配置内容与安装命令
+export function NodeIntegration({
   siteUrl,
-  apiKey,
-  configToken,
-  target,
-  usesTls,
+  server,
   onResetConfigToken,
 }: {
   siteUrl: string
-  apiKey: string
-  configToken: string
-  target: SogaParam[]
-  usesTls: boolean
+  server: ServerDetail
   onResetConfigToken: () => Promise<void>
 }) {
+  // 早期的 Trojan 节点没有 tls_type，它们使用 TLS
+  const usesTls =
+    server.protocol === "hysteria" ||
+    server.config.tls_type === "tls" ||
+    (server.protocol === "trojan" && server.config.tls_type !== "reality")
+  const supported = GoBoardNodeConfig.supports(server)
+  const [program, setProgram] = useState<Program>(
+    supported ? "goboard-node" : "soga"
+  )
   const [url, setUrl] = useState(`${siteUrl || window.location.origin}/soga/`)
   const [license, setLicense] = useState("")
   const [cert, setCert] = useState<CertFields>({
@@ -65,14 +67,31 @@ export function SogaIntegration({
   const [visible, setVisible] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  const config = SogaConfig.forTarget({
-    panelUrl: url,
-    key: apiKey,
-    configToken,
-    target,
-  })
-    .withLicense(license)
-    .withCert(cert)
+  const panel = { panelUrl: url, key: server.api_key ?? "" }
+  const configs: Record<Program, GoBoardNodeConfig | SogaConfig> = {
+    "goboard-node": GoBoardNodeConfig.forServer({
+      ...panel,
+      server,
+      cert: usesTls ? cert : undefined,
+    }),
+    soga: SogaConfig.forTarget({
+      ...panel,
+      configToken: server.config_token ?? "",
+      target: [
+        { key: "node_id", value: String(server.node_id) },
+        { key: "server_type", value: server.protocol },
+      ],
+    })
+      .withLicense(license)
+      .withCert(cert),
+  }
+  const config = configs[program]
+  // GoBoardNode 只能使用证书文件
+  const certModeOf: Record<Program, CertMode> = {
+    "goboard-node": usesTls ? "file" : "none",
+    soga: cert.mode,
+  }
+  const certMode = certModeOf[program]
   const shown = visible ? config : config.masked()
   const { problem } = config
   const bindCert = (name: Exclude<keyof CertFields, "mode">) => ({
@@ -87,45 +106,59 @@ export function SogaIntegration({
       className="grid min-w-0 content-start gap-3"
       onChange={() => setTouched(true)}
     >
-      <h2 className="font-medium">{t("soga 对接配置")}</h2>
+      <h2 className="font-medium">{t("对接配置")}</h2>
+      <SelectField
+        label={t("服务端")}
+        value={program}
+        onChange={(event) => setProgram(event.target.value as Program)}
+      >
+        <option value="goboard-node" disabled={!supported}>
+          {supported ? "GoBoardNode" : t("GoBoardNode（不支持该节点的配置）")}
+        </option>
+        <option value="soga">soga</option>
+      </SelectField>
       <InputField
         label={t("面板地址")}
         type="url"
         value={url}
         onChange={(event) => setUrl(event.target.value)}
       />
-      <SecretField
-        label={t("soga 授权码")}
-        placeholder={t("可留空")}
-        value={license}
-        onChange={(event) => setLicense(event.target.value)}
-      />
-      <SelectField
-        label={t("证书")}
-        value={cert.mode}
-        onChange={(event) =>
-          setCert({ ...cert, mode: event.target.value as CertMode })
-        }
-      >
-        {Object.entries(certModes).map(([value, label]) => (
-          <option key={value} value={value}>
-            {t(label)}
-          </option>
-        ))}
-      </SelectField>
+      {program === "soga" && (
+        <>
+          <SecretField
+            label={t("soga 授权码")}
+            placeholder={t("可留空")}
+            value={license}
+            onChange={(event) => setLicense(event.target.value)}
+          />
+          <SelectField
+            label={t("证书")}
+            value={cert.mode}
+            onChange={(event) =>
+              setCert({ ...cert, mode: event.target.value as CertMode })
+            }
+          >
+            {Object.entries(certModes).map(([value, label]) => (
+              <option key={value} value={value}>
+                {t(label)}
+              </option>
+            ))}
+          </SelectField>
+        </>
+      )}
       {usesTls && (
         <p className="text-sm text-muted-foreground">
           {t("节点使用 TLS，需要设置证书。")}
         </p>
       )}
-      {["http", "dns", "self"].includes(cert.mode) && (
+      {certMode !== "none" && certMode !== "file" && (
         <InputField
           label={t("证书域名")}
           placeholder="hk1.example.com"
           {...bindCert("domain")}
         />
       )}
-      {cert.mode === "dns" && (
+      {certMode === "dns" && (
         <>
           <InputField
             label={t("DNS 服务商")}
@@ -139,16 +172,16 @@ export function SogaIntegration({
           />
         </>
       )}
-      {cert.mode === "file" && (
+      {certMode === "file" && (
         <>
           <InputField
             label={t("证书文件路径")}
-            placeholder="/etc/soga/cert.pem"
+            placeholder={`/etc/${program}/cert.pem`}
             {...bindCert("certFile")}
           />
           <InputField
             label={t("私钥文件路径")}
-            placeholder="/etc/soga/key.pem"
+            placeholder={`/etc/${program}/key.pem`}
             {...bindCert("keyFile")}
           />
         </>
@@ -170,9 +203,11 @@ export function SogaIntegration({
           {visible ? <EyeOff /> : <Eye />}
           {visible ? t("隐藏密钥") : t("显示密钥")}
         </Button>
-        <Button variant="destructive" onClick={() => setConfirming(true)}>
-          {t("重置规则地址")}
-        </Button>
+        {program === "soga" && (
+          <Button variant="destructive" onClick={() => setConfirming(true)}>
+            {t("重置规则地址")}
+          </Button>
+        )}
       </div>
       {confirming && (
         <ConfirmDialog

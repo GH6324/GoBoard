@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md) | [العربية](README.ar.md)
 
-代理服务的管理面板：用户购买套餐、获取订阅，管理员管理用户、订单和节点。节点程序使用 [soga](https://github.com/vaxilu/soga)，面板类型为 `soga-v1`。功能参考 [Xboard](https://github.com/cedar2025/Xboard)，用 Go 和 React 重新实现。
+代理服务的管理面板：用户购买套餐、获取订阅，管理员管理用户、订单和节点。节点程序可以使用 [GoBoardNode](https://github.com/vaxilu/GoBoardNode) 或 [soga](https://github.com/vaxilu/soga)。功能参考 [Xboard](https://github.com/cedar2025/Xboard)，用 Go 和 React 重新实现。
 
 ## 功能
 
@@ -19,7 +19,7 @@
 - 使用 systemd 的 Linux，amd64 或 arm64
 - MySQL 8.0.19 以上版本
 - nginx 或其他提供 HTTPS 的反向代理
-- 至少一台运行 soga 的节点服务器
+- 至少一台运行 GoBoardNode 或 soga 的节点服务器
 
 ## 使用文档
 

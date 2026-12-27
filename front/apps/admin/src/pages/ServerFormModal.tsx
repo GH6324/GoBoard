@@ -43,7 +43,7 @@ const optionLabels: Record<string, string> = {
   grpc: "gRPC",
   xhttp: "XHTTP",
   h2: "HTTP/2",
-  http: msg("HTTP（需要 soga 3.0）"),
+  http: msg("HTTP（使用 soga 时需要 3.0）"),
   none: msg("无"),
   tls: "TLS",
   reality: "Reality",
@@ -203,7 +203,7 @@ function ServerEditor({
             disabled={parenting.pending}
             onChange={(event) => selectParent(event.target.value)}
           >
-            <option value="">{t("无，独立对接 soga")}</option>
+            <option value="">{t("无，独立对接")}</option>
             {parents.map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
@@ -379,7 +379,9 @@ function ProtocolSection({ form, set, bind }: EditorProps) {
       <OptionField
         label={t("传输方式")}
         options={ServerForm.streamTypes(fields.protocol, fields.tlsType)}
-        labels={reality ? { grpc: msg("gRPC（需要 soga 3.0）") } : undefined}
+        labels={
+          reality ? { grpc: msg("gRPC（使用 soga 时需要 3.0）") } : undefined
+        }
         {...bind("streamType")}
       />
       {form.usesPath && (

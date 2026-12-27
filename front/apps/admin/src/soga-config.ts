@@ -16,7 +16,8 @@ export interface CertFields {
   credentials: string
 }
 
-export interface SogaParam {
+// 节点程序的一项配置
+export interface ConfigParam {
   key: string
   value: string
   // value 中需要遮挡的部分
@@ -41,9 +42,9 @@ const labels: Record<string, string> = {
 
 // soga 的一组配置参数，可以写成配置文件或安装命令
 export class SogaConfig {
-  readonly params: SogaParam[]
+  readonly params: ConfigParam[]
 
-  constructor(params: SogaParam[]) {
+  constructor(params: ConfigParam[]) {
     this.params = params
   }
 
@@ -57,9 +58,9 @@ export class SogaConfig {
     panelUrl: string
     key: string
     configToken: string
-    target: SogaParam[]
+    target: ConfigParam[]
   }): SogaConfig {
-    const base = `${panelUrl.trim().replace(/\/*$/, "/")}`
+    const base = SogaConfig.baseUrl(panelUrl)
     const file = (name: string) =>
       `${base}config/nodes/${configToken}/${name}`
     return new SogaConfig([
@@ -71,6 +72,11 @@ export class SogaConfig {
       { key: "routes_url", value: file("routes.toml"), secret: configToken },
       { key: "dns_config_url", value: file("dns.yml"), secret: configToken },
     ])
+  }
+
+  // 节点程序在它后面拼接 api/v1/…，必须以 / 结尾
+  static baseUrl(panelUrl: string): string {
+    return panelUrl.trim().replace(/\/*$/, "/")
   }
 
   withLicense(license: string): SogaConfig {
@@ -106,11 +112,11 @@ export class SogaConfig {
     }
   }
 
-  private with(params: SogaParam[]): SogaConfig {
+  private with(params: ConfigParam[]): SogaConfig {
     return new SogaConfig([...this.params, ...params])
   }
 
-  private static credentials(text: string): SogaParam[] {
+  private static credentials(text: string): ConfigParam[] {
     return text
       .split("\n")
       .map((line) => line.trim())
@@ -140,12 +146,14 @@ export class SogaConfig {
 
   // 遮挡密钥后的参数，只用于显示
   masked(): SogaConfig {
-    return new SogaConfig(
-      this.params.map(({ key, value, secret }) => ({
-        key,
-        value: secret ? value.replace(secret, () => "••••••••") : value,
-      }))
-    )
+    return new SogaConfig(SogaConfig.mask(this.params))
+  }
+
+  static mask(params: ConfigParam[]): ConfigParam[] {
+    return params.map(({ key, value, secret }) => ({
+      key,
+      value: secret ? value.replace(secret, () => "••••••••") : value,
+    }))
   }
 
   toFile(): string {
@@ -160,14 +168,17 @@ export class SogaConfig {
       .flat()
       .filter((key) => !used.has(key))
       .map((key) => ({ key, value: "" }))
-    const args = [...this.params, ...cleared].map(({ key, value }) =>
-      SogaConfig.quote(`${key}=${value}`)
-    )
-    return [`bash <(curl -Ls ${INSTALL_SCRIPT})`, ...args].join(" ")
+    return SogaConfig.command(`curl -Ls ${INSTALL_SCRIPT}`, [
+      ...this.params,
+      ...cleared,
+    ])
   }
 
   // 单引号内的内容 shell 不作任何解释，单引号本身写成 '\''
-  private static quote(text: string): string {
-    return `'${text.replaceAll("'", `'\\''`)}'`
+  static command(download: string, params: ConfigParam[]): string {
+    const args = params.map(
+      ({ key, value }) => `'${`${key}=${value}`.replaceAll("'", `'\\''`)}'`
+    )
+    return [`bash <(${download})`, ...args].join(" ")
   }
 }

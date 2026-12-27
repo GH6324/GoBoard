@@ -34,7 +34,7 @@ export interface RateRange {
 
 export interface ServerSummary {
   id: number
-  // soga 使用的节点 ID，子节点没有
+  // 节点程序使用的节点 ID，子节点没有
   node_id: number | null
   parent_id: number | null
   name: string
