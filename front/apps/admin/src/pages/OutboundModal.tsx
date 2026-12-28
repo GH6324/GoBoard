@@ -6,7 +6,7 @@ import {
   SelectField,
 } from "@goboard/shared/components/fields"
 import type { FormValues } from "@goboard/shared/lib/form-values"
-import { msg, t } from "@goboard/shared/lib/i18n"
+import { t } from "@goboard/shared/lib/i18n"
 import { useState } from "react"
 
 import {
@@ -38,19 +38,23 @@ export const outboundTypes: Record<
   trojan: { label: "Trojan", parts: ["password", "tls"] },
   vmess: { label: "VMess", parts: ["uuid", "transport", "security"] },
   vless: {
-    label: msg("VLESS（需要 soga 3.0）"),
+    label: "VLESS",
     parts: ["uuid", "transport", "security", "reality"],
   },
-  anytls: { label: msg("AnyTLS（需要 soga 3.0）"), parts: ["password", "tls"] },
+  anytls: { label: "AnyTLS", parts: ["password", "tls"] },
   hysteria2: {
-    label: msg("Hysteria2（需要 soga 3.0）"),
+    label: "Hysteria2",
     parts: ["password", "obfs", "tls"],
   },
 }
 
-const ciphers = ["aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305"]
-// soga 2.x 不支持
-const ciphers2022 = ["2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm"]
+const ciphers = [
+  "aes-128-gcm",
+  "aes-256-gcm",
+  "chacha20-ietf-poly1305",
+  "2022-blake3-aes-128-gcm",
+  "2022-blake3-aes-256-gcm",
+]
 
 const code = {
   className: "font-mono",
@@ -199,11 +203,6 @@ export function OutboundModal({
           >
             {ciphers.map((cipher) => (
               <option key={cipher}>{cipher}</option>
-            ))}
-            {ciphers2022.map((cipher) => (
-              <option key={cipher} value={cipher}>
-                {t("{{name}}（需要 soga 3.0）", { name: cipher })}
-              </option>
             ))}
           </SelectField>
         )}

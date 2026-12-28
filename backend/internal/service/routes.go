@@ -338,19 +338,70 @@ type dnsServer struct {
 
 // config 生成节点的配置，server 不能是子节点。
 func (r *Routes) config(ctx context.Context, server *db.Server) (*sogaConfig, error) {
-	rules, err := r.Rules(ctx)
+	rules, outbounds, err := r.rulesWithOutbounds(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return newSogaConfig(server, rules, outbounds), nil
+}
+
+// rulesWithOutbounds 返回全部规则，以及按 ID 查找的出站。
+func (r *Routes) rulesWithOutbounds(ctx context.Context) ([]RouteRule, map[int64]*Outbound, error) {
+	rules, err := r.Rules(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	outbounds, err := r.Outbounds(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	byID := make(map[int64]*Outbound, len(outbounds))
 	for i := range outbounds {
 		byID[outbounds[i].ID] = &outbounds[i]
 	}
-	return newSogaConfig(server, rules, byID), nil
+	return rules, byID, nil
+}
+
+// nodeRoute 是节点按顺序匹配的一条规则，Outbound 只用于代理。
+type nodeRoute struct {
+	Name     string        `json:"name"`
+	Action   RouteAction   `json:"action"`
+	Rules    []string      `json:"rules"`
+	Outbound *nodeOutbound `json:"outbound,omitempty"`
+}
+
+type nodeOutbound struct {
+	Type OutboundType `json:"type"`
+	OutboundSettings
+}
+
+// nodeRoutes 返回作用于该节点的规则，不包括从 audit_rules 接口下发的拦截规则。
+func (r *Routes) nodeRoutes(ctx context.Context, server *db.Server) ([]nodeRoute, error) {
+	rules, outbounds, err := r.rulesWithOutbounds(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []nodeRoute{}
+	for _, rule := range rules {
+		if !rule.appliesTo(server) {
+			continue
+		}
+		route := nodeRoute{Name: rule.Name, Action: rule.Action, Rules: rule.Matches}
+		switch rule.Action {
+		case RouteBlock:
+			continue
+		case RouteDirect, RouteDNS:
+		case RouteProxy:
+			// 出站在规则之后读取，其间规则和出站可能都已被删除
+			o := outbounds[*rule.OutboundID]
+			if o == nil {
+				continue
+			}
+			route.Outbound = &nodeOutbound{o.Type, o.Settings}
+		}
+		out = append(out, route)
+	}
+	return out, nil
 }
 
 func newSogaConfig(server *db.Server, rules []RouteRule, outbounds map[int64]*Outbound) *sogaConfig {

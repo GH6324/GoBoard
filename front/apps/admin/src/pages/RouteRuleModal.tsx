@@ -149,13 +149,6 @@ export function RouteRuleModal({
         <option value="all">{t("全部节点")}</option>
         <option value="selected">{t("指定节点")}</option>
       </SelectField>
-      {(action === "dns" || action === "proxy") && (
-        <p className="text-sm text-muted-foreground sm:col-span-2">
-          {t(
-            "没有用安装命令对接过的节点，需要先运行一次安装命令，DNS 与代理规则才会生效。"
-          )}
-        </p>
-      )}
       {!allServers && (
         <MultiSelectField
           fieldClassName="sm:col-span-2"

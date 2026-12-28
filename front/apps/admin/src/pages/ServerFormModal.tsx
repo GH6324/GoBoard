@@ -41,7 +41,7 @@ const optionLabels: Record<string, string> = {
   grpc: "gRPC",
   xhttp: "XHTTP",
   h2: "HTTP/2",
-  http: msg("HTTP（使用 soga 时需要 3.0）"),
+  http: "HTTP",
   none: msg("无"),
   tls: "TLS",
   reality: "Reality",
@@ -49,7 +49,6 @@ const optionLabels: Record<string, string> = {
   simple_obfs_http: "simple-obfs HTTP",
   simple_obfs_tls: "simple-obfs TLS",
   salamander: "Salamander",
-  UDP: msg("UDP（需要 soga 3.0）"),
 }
 
 const ciphers = [
@@ -468,9 +467,6 @@ function ProtocolSection({ form, set, bind }: EditorProps) {
         <OptionField
           label={t("传输方式")}
           options={ServerForm.streamTypes(fields.protocol, fields.tlsType)}
-          labels={
-            reality ? { grpc: msg("gRPC（使用 soga 时需要 3.0）") } : undefined
-          }
           {...bind("streamType")}
         />
         {form.usesPath && (
@@ -1176,20 +1172,17 @@ function RateField(props: BoundProps & { label: string }) {
 function OptionField({
   label,
   options,
-  labels,
   ...bound
 }: BoundProps & {
   label: string
   options: string[]
-  // 覆盖个别选项的名称
-  labels?: Record<string, string>
 }) {
   if (options.length === 0) return null
   return (
     <SelectField label={label} {...bound}>
       {options.map((option) => (
         <option key={option} value={option}>
-          {t(labels?.[option] ?? optionLabels[option] ?? option)}
+          {t(optionLabels[option] ?? option)}
         </option>
       ))}
     </SelectField>

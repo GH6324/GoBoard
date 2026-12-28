@@ -67,6 +67,9 @@ func (h *Handler) Register(r *gin.Engine) {
 	g.GET("/white_list", h.get(func(c *gin.Context, s *db.Server) (*service.Payload, error) {
 		return h.nodes.WhiteList(c.Request.Context(), s)
 	}))
+	g.GET("/routes", h.get(func(c *gin.Context, s *db.Server) (*service.Payload, error) {
+		return h.nodes.Routes(c.Request.Context(), s)
+	}))
 	g.POST("/traffic", h.limitReports, h.postList(func(c *gin.Context, s *db.Server, items []service.Traffic) error {
 		h.tracker.Pushed(s.ID)
 		return h.nodes.AddTraffic(c.Request.Context(), s, items)
