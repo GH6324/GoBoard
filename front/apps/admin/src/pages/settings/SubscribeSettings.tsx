@@ -34,7 +34,7 @@ export function SubscribeSettings(props: GroupProps<"subscribe">) {
             />
             <SelectField
               label={t("默认流量重置方式")}
-              {...fields.value("default_reset_method")}
+              {...fields.select("default_reset_method")}
             >
               {Object.entries(resetMethods)
                 .filter(([value]) => value !== "system")

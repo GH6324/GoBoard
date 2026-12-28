@@ -43,7 +43,7 @@ export function EmailSettings({
                 min={1}
                 max={65535}
               />
-              <SelectField label={t("加密方式")} {...fields.value("encryption")}>
+              <SelectField label={t("加密方式")} {...fields.select("encryption")}>
                 <option value="tls">SSL/TLS</option>
                 <option value="starttls">STARTTLS</option>
                 <option value="none">{t("不加密")}</option>

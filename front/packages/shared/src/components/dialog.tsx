@@ -47,8 +47,9 @@ export function Modal({
           // 触屏上不聚焦输入框，避免一打开就弹出软键盘
           initialFocus={() =>
             window.matchMedia("(pointer: fine)").matches
-              ? (popup.current?.querySelector("input, select, textarea") ??
-                null)
+              ? (popup.current?.querySelector<HTMLElement>(
+                  "input:not([aria-hidden]), [role=combobox], textarea"
+                ) ?? null)
               : popup.current
           }
           className={cn(

@@ -229,7 +229,7 @@ function ServerEditor({
         onInvalidCapture={(event) => {
           // 浏览器在校验结束后立即聚焦首个无效字段。
           const first = event.currentTarget.querySelector(
-            "input:invalid, select:invalid, textarea:invalid"
+            "input:invalid, textarea:invalid"
           )
           if (event.target !== first) {
             event.preventDefault()
@@ -402,7 +402,7 @@ function Panel({ value, children }: { value: string; children: ReactNode }) {
       keepMounted
       value={value}
       data-section={value}
-      className="grid min-w-0 gap-4 outline-none [&[hidden]]:hidden sm:grid-cols-2 [&_input]:scroll-mt-16 [&_select]:scroll-mt-16 [&_textarea]:scroll-mt-16"
+      className="grid min-w-0 gap-4 outline-none [&[hidden]]:hidden sm:grid-cols-2 [&_input]:scroll-mt-16 [&_textarea]:scroll-mt-16"
     >
       {children}
     </Tabs.Panel>

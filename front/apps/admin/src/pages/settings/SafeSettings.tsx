@@ -59,7 +59,7 @@ export function SafeSettings({
                 <SelectField
                   fieldClassName="sm:col-span-2"
                   label={t("验证方式")}
-                  {...fields.value("captcha_type")}
+                  {...fields.select("captcha_type")}
                 >
                   <option value="recaptcha">reCAPTCHA v2</option>
                   <option value="recaptcha_v3">reCAPTCHA v3</option>

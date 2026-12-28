@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react"
 
 const TEXT = "textarea, input:not([type=checkbox], [type=radio], [type=hidden])"
-const CHOICE = "select, button, [type=checkbox], [type=radio]"
+const CHOICE = "button, [type=checkbox], [type=radio]"
 
 // 提交期间不能修改表单。输入框变为只读，其余控件不响应操作，因此焦点不变，读屏软件仍能读到全部内容。
 // 展开分区、选择和复制文字不受影响
@@ -33,18 +33,11 @@ export function useFormLock(
       const { key } = event as KeyboardEvent
       if (key !== "Tab" && key !== "Escape") event.stopPropagation()
     })
-    // 各系统打开下拉框的方式不同，统一在选择之后改回
-    const selected = new Map(
-      Array.from(element.querySelectorAll("select"), (select) => [
-        select as Element,
-        select.selectedIndex,
-      ])
-    )
-    block(["input", "change"], (event) => {
-      const index = selected.get(event.target as Element)
-      if (index === undefined) return
+    // 下拉框在按下鼠标时打开
+    block(["mousedown"], (event) => {
+      if (!(event.target as Element).closest("button[role=combobox]")) return
+      event.preventDefault()
       event.stopPropagation()
-      ;(event.target as HTMLSelectElement).selectedIndex = index
     })
 
     const texts = Array.from(

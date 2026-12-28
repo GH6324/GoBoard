@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, EyeOff } from "lucide-react"
+import { Eye, EyeOff } from "lucide-react"
 import {
   useEffect,
   useEffectEvent,
@@ -13,8 +13,9 @@ import { DateTime } from "../lib/date-time"
 import { t } from "../lib/i18n"
 import { Money } from "../lib/money"
 import { Button } from "./button"
-import { Input } from "./input"
+import { controlClass, Input } from "./input"
 import { Label } from "./label"
+import { Select, type SelectProps } from "./select"
 
 function Field({
   id,
@@ -34,9 +35,6 @@ function Field({
     </div>
   )
 }
-
-export const controlClass =
-  "w-full min-w-0 rounded-lg border border-input bg-popover px-3 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/60 disabled:opacity-50 compact:text-sm"
 
 type FieldProps = { label: string; fieldClassName?: string }
 
@@ -89,27 +87,12 @@ export function InputField({
 export function SelectField({
   label,
   fieldClassName,
-  className,
   ...props
-}: ComponentProps<"select"> & FieldProps) {
+}: SelectProps & FieldProps) {
   const id = useId()
   return (
     <Field id={id} label={label} className={fieldClassName}>
-      <div className="relative">
-        <select
-          id={id}
-          className={cn(
-            controlClass,
-            "h-11 appearance-none truncate pe-9 compact:h-9",
-            className
-          )}
-          {...props}
-        />
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-      </div>
+      <Select id={id} {...props} />
     </Field>
   )
 }

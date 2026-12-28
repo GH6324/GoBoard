@@ -186,7 +186,7 @@ function ConditionsModal({
     flushSync(() => setDrafts(drafts.filter((_, i) => i !== index)))
     const rest = form.querySelectorAll("fieldset")
     const next = rest[index] ?? rest[index - 1]
-    const target = next?.querySelector("select") ?? addButton.current
+    const target = next?.querySelector<HTMLElement>("[role=combobox]") ?? addButton.current
     target?.focus()
   }
 

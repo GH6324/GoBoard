@@ -5,7 +5,8 @@ import { cn } from "cn"
 
 import { t } from "../lib/i18n"
 import { menuPopupClass } from "./action-menu"
-import { CheckboxField, controlClass } from "./fields"
+import { CheckboxField } from "./fields"
+import { controlClass } from "./input"
 import { Label } from "./label"
 
 // 可以选择多项的筛选条件，不选表示不限

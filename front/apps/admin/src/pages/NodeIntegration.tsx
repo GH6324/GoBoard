@@ -110,7 +110,10 @@ export function NodeIntegration({
       <SelectField
         label={t("服务端")}
         value={program}
-        onChange={(event) => setProgram(event.target.value as Program)}
+        onChange={(event) => {
+          setProgram(event.target.value as Program)
+          setTouched(true)
+        }}
       >
         <option value="goboard-node" disabled={!supported}>
           {supported ? "GoBoardNode" : t("GoBoardNode（不支持该节点的配置）")}
@@ -134,9 +137,10 @@ export function NodeIntegration({
           <SelectField
             label={t("证书")}
             value={cert.mode}
-            onChange={(event) =>
+            onChange={(event) => {
               setCert({ ...cert, mode: event.target.value as CertMode })
-            }
+              setTouched(true)
+            }}
           >
             {Object.entries(certModes).map(([value, label]) => (
               <option key={value} value={value}>

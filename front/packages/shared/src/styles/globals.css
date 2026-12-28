@@ -201,7 +201,6 @@
     @apply bg-background text-foreground;
   }
   button:not(:disabled),
-  select,
   summary {
     cursor: pointer;
   }

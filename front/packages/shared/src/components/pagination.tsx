@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -7,15 +6,14 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useContext, useEffect, useEffectEvent } from "react"
-import { cn } from "cn"
 
 import { FormValues } from "../lib/form-values"
 import { t } from "../lib/i18n"
 import { Paging } from "../lib/paging"
 import { Button } from "./button"
-import { controlClass } from "./fields"
 import { Input } from "./input"
 import { DataCurrent } from "./query-view"
+import { Select } from "./select"
 
 export function Pagination({
   page: paging,
@@ -75,31 +73,22 @@ export function Pagination({
       <span className="text-center tabular-nums max-sm:w-full">
         {t("{{page}} / {{pages}} 页，共 {{total}} 条", { page, pages, total })}
       </span>
-      <span className="relative">
-        <select
-          aria-label={t("每页条数")}
-          className={cn(
-            controlClass,
-            "h-11 w-auto appearance-none pe-9 compact:h-9"
-          )}
-          value={page_size}
-          onChange={({ target }) => {
-            const size = Number(target.value)
-            onChange((latest) => latest.resize(size), { replace: true })
-            Paging.remember(size)
-          }}
-        >
-          {Paging.sizes.map((size) => (
-            <option key={size} value={size}>
-              {t("每页 {{size}} 条", { size })}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-      </span>
+      <Select
+        aria-label={t("每页条数")}
+        className="w-auto"
+        value={page_size}
+        onChange={({ target }) => {
+          const size = Number(target.value)
+          onChange((latest) => latest.resize(size), { replace: true })
+          Paging.remember(size)
+        }}
+      >
+        {Paging.sizes.map((size) => (
+          <option key={size} value={size}>
+            {t("每页 {{size}} 条", { size })}
+          </option>
+        ))}
+      </Select>
       <span className="flex gap-1">
         {buttons.map(([name, Icon, target, enabled]) => (
           <Button

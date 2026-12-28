@@ -11,7 +11,7 @@ import { cn } from "cn"
 import { FormValues } from "../lib/form-values"
 import { t } from "../lib/i18n"
 import { Button } from "./button"
-import { controlClass } from "./fields"
+import { controlClass } from "./input"
 import { Label } from "./label"
 
 // 自由输入的多个值，回车、逗号或离开输入框时添加，粘贴多行会拆开。用 values.list(name) 读取

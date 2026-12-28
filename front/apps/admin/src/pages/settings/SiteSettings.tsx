@@ -86,8 +86,7 @@ export function SiteSettings({
             />
             <SelectField
               label={t("试用套餐")}
-              name="trial_plan_id"
-              defaultValue={fields.settings.trial_plan_id ?? ""}
+              {...fields.select("trial_plan_id")}
             >
               <option value="">{t("不提供")}</option>
               {plans.map((plan) => (

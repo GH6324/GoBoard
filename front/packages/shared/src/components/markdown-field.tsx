@@ -15,7 +15,7 @@ import { cn } from "cn"
 
 import { msg, t } from "../lib/i18n"
 import { Button } from "./button"
-import { controlClass } from "./fields"
+import { controlClass } from "./input"
 import { Label } from "./label"
 import { Markdown } from "./markdown"
 

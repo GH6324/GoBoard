@@ -42,13 +42,27 @@ type Readers<T> = { [K in keyof T]?: (values: FormValues) => T[K] }
 // 生成字段组件的 name 与默认值，字段名由类型检查
 class Fields<T> {
   readonly settings: T
+  private readonly onSelect: (name: keyof T, value: string) => void
 
-  constructor(settings: T) {
+  constructor(
+    settings: T,
+    onSelect: (name: keyof T, value: string) => void
+  ) {
     this.settings = settings
+    this.onSelect = onSelect
   }
 
   value<K extends KeysOf<T, string | number>>(name: K) {
     return { name, defaultValue: this.settings[name] as string | number }
+  }
+
+  select<K extends KeysOf<T, string | number | null>>(name: K) {
+    return {
+      name,
+      defaultValue: (this.settings[name] ?? "") as string | number,
+      onChange: ({ target }: { target: { value: string } }) =>
+        this.onSelect(name, target.value),
+    }
   }
 
   checked<K extends KeysOf<T, boolean>>(name: K) {
@@ -103,8 +117,10 @@ export function SettingsForm<Group extends SettingsGroup>({
   ) => ReactNode
 }) {
   const { pending, error, run } = useAction()
-  const fields = new Fields(settings)
   const [draft, setDraft] = useState(settings)
+  const fields = new Fields(settings, (name, value) =>
+    setDraft((draft) => ({ ...draft, [name]: value }))
+  )
   // 每次保存后加一，用保存后的值重建全部字段
   const [version, setVersion] = useState(0)
   const [confirming, setConfirming] = useState<{
@@ -134,18 +150,13 @@ export function SettingsForm<Group extends SettingsGroup>({
 
   function handleChange({ target, currentTarget }: FormEvent<HTMLFormElement>) {
     if (!(target instanceof Element)) return
-    if (!target.matches("select, [type=checkbox]")) return
+    if (!target.matches("[type=checkbox]")) return
     const values = new FormValues(currentTarget)
     const name = (target as HTMLInputElement).name as KeysOf<
       Settings[Group],
       unknown
     >
-    setDraft({
-      ...draft,
-      [name]: target.matches("select")
-        ? values.text(name)
-        : values.checked(name),
-    })
+    setDraft({ ...draft, [name]: values.checked(name) })
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -6,7 +6,8 @@ import { cn } from "cn"
 import { Appearance, type AppearanceMode } from "../lib/appearance"
 import { I18n, languageNames, msg, t } from "../lib/i18n"
 import { menuPopupClass } from "./action-menu"
-import { Button, buttonVariants } from "./button"
+import { Button } from "./button"
+import { Select } from "./select"
 import { PersonalTheme, ThemePicker } from "./theme-provider"
 import { Toast } from "./toast"
 
@@ -103,27 +104,17 @@ function ChoiceButton<Value extends string>({
   onChange: (value: Value) => void
 }) {
   return (
-    <span
-      title={label}
-      className={cn(
-        buttonVariants({ variant: "ghost", size: "icon" }),
-        "relative focus-within:ring-3 focus-within:ring-ring/60"
-      )}
+    <Select
+      aria-label={label}
+      icon={icon}
+      value={value}
+      onChange={({ target }) => onChange(target.value as Value)}
     >
-      {icon}
-      {/* 原生下拉框透明地盖在图标上，登录页和首屏不必加载菜单组件 */}
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value as Value)}
-        className="absolute -inset-px cursor-pointer appearance-none text-base opacity-0"
-      >
-        {options.map(([option, name]) => (
-          <option key={option} value={option}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </span>
+      {options.map(([option, name]) => (
+        <option key={option} value={option}>
+          {name}
+        </option>
+      ))}
+    </Select>
   )
 }
