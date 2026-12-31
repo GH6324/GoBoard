@@ -54,7 +54,8 @@ export function InputField({
   const id = useId()
   return (
     <Field id={id} label={label} className={fieldClassName}>
-      <div className="relative">
+      {/* 日期时间输入框的内容较宽，不限制时会撑出所在的列 */}
+      <div className="relative min-w-0">
         <Input
           id={id}
           className={cn(suffix && "pe-14", className)}
