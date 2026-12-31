@@ -9,7 +9,7 @@ export interface Series {
   name: string
   // 与 points 一一对应，null 表示没有数据
   values: (number | null)[]
-  // 只在读数和数据表中显示，不画到图上，用于与其他序列量级不同的数据
+  // 只在读数中显示，不画到图上，用于与其他序列量级不同的数据
   readingOnly?: boolean
 }
 
@@ -232,42 +232,6 @@ export function SeriesChart({
             ))}
           </div>
         </div>
-
-        <details>
-          <summary className="flex min-h-11 items-center text-muted-foreground underline underline-offset-4 compact:min-h-9">
-            {t("查看数据")}
-          </summary>
-          <div tabIndex={0} className="mt-2 overflow-x-auto">
-            <table className="w-full text-start tabular-nums">
-              <thead className="text-muted-foreground">
-                <tr>
-                  <td />
-                  {series.map(({ name }) => (
-                    <th key={name} className="py-1.5 ps-3 text-end font-medium">
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {points
-                  .map(({ label }, index) => (
-                    <tr key={index}>
-                      <th scope="row" className="py-1.5 text-start font-normal">
-                        {label}
-                      </th>
-                      {series.map(({ name, values }) => (
-                        <td key={name} className="ps-3 text-end">
-                          {read(values[index])}
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                  .reverse()}
-              </tbody>
-            </table>
-          </div>
-        </details>
       </CardContent>
     </Card>
   )

@@ -38,7 +38,7 @@ func (s *Stats) User(ctx context.Context, userID int64, days int) ([]db.UserTraf
 	return s.store.UserTraffic(ctx, db.UserTrafficParams{UserID: userID, Since: s.since(days)})
 }
 
-// Comparison 是本期截至当前的数值，以及上期截至同一时刻的数值。
+// Comparison 是本期截至当前的数值，以及用于比较的上期数值。
 type Comparison struct {
 	Current  int64 `json:"current"`
 	Previous int64 `json:"previous"`
@@ -47,11 +47,11 @@ type Comparison struct {
 // periods 是本期与用于比较的上期，都不含结束时刻。
 type periods struct{ start, end, previousStart, previousEnd time.Time }
 
-// dayPeriods 比较今天与昨天同一时刻之前。
+// dayPeriods 是今天与昨天全天。
 func dayPeriods(now time.Time) periods {
 	today, loc := dateOf(now), now.Location()
-	yesterday := today.AddDate(0, 0, -1)
-	return newPeriods(now, dayStart(today, loc), dayStart(yesterday, loc), yesterday)
+	start := dayStart(today, loc)
+	return periods{start, dayStart(today.AddDate(0, 0, 1), loc), dayStart(today.AddDate(0, 0, -1), loc), start}
 }
 
 // monthPeriods 比较本月与上月同一日期、同一时刻之前，上月没有这一天时比较整个上月。
@@ -84,11 +84,9 @@ const trendDays = 30
 
 type Overview struct {
 	// Today 是服务器时区的日期
-	Today        time.Time
-	TodayRevenue Comparison
-	MonthRevenue Comparison
-	// MonthCommission 是本月发放的佣金
-	MonthCommission             Comparison
+	Today                       time.Time
+	TodayRevenue                Comparison
+	MonthRevenue                Comparison
 	NewUsers                    Comparison
 	NewUsersDaily, TrafficDaily [trendDays]int64
 	WaitingTickets              int64
@@ -100,9 +98,8 @@ type Overview struct {
 	OnlineDevices      int
 	Servers            int
 	OnlineServers      int
-	// TodayTraffic、MonthTraffic、TotalTraffic 是全站实际流量，TotalTraffic 为全部记录的合计
+	// TodayTraffic、MonthTraffic 是全站实际流量
 	TodayTraffic, MonthTraffic db.SiteTrafficRow
-	TotalTraffic               db.TotalTrafficRow
 }
 
 // 夏令时切换日可能分成两段，两个区间的注册人数需要累加。
@@ -121,18 +118,15 @@ func (s *Stats) Overview(ctx context.Context) (*Overview, error) {
 	revenue := func(from, to time.Time) (int64, error) {
 		return s.store.RevenueBetween(ctx, db.RevenueBetweenParams{FromTime: from, ToTime: to})
 	}
-	commission := func(from, to time.Time) (int64, error) {
-		return s.store.CommissionBetween(ctx, db.CommissionBetweenParams{FromTime: from, ToTime: to})
-	}
 	var err error
 	if o.TodayRevenue, err = dayPeriods(now).compare(revenue); err != nil {
 		return nil, err
 	}
 	month := monthPeriods(now)
-	if o.MonthRevenue, err = month.compare(revenue); err != nil {
-		return nil, err
-	}
-	if o.MonthCommission, err = month.compare(commission); err != nil {
+	// 上月收入为整月，新增用户只与上月同一时刻之前比较
+	fullMonth := month
+	fullMonth.previousEnd = month.start
+	if o.MonthRevenue, err = fullMonth.compare(revenue); err != nil {
 		return nil, err
 	}
 	o.NewUsers.Previous, err = s.store.CountNewUsers(ctx, db.CountNewUsersParams{FromTime: month.previousStart, ToTime: month.previousEnd})
@@ -187,8 +181,7 @@ func (s *Stats) Overview(ctx context.Context) (*Overview, error) {
 		o.MonthTraffic.Download += day.Download
 	}
 	o.TodayTraffic = days[len(days)-1]
-	o.TotalTraffic, err = s.store.TotalTraffic(ctx)
-	return o, err
+	return o, nil
 }
 
 // Traffic 返回每一天的全站实际流量，没有流量的日期为零。

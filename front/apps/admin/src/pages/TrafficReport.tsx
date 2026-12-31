@@ -3,6 +3,7 @@ import {
   DateRanges,
 } from "@goboard/shared/components/date-range-field"
 import { QueryView } from "@goboard/shared/components/query-view"
+import type { RankDetail } from "@goboard/shared/components/rank-list"
 import { TrafficDaysChart } from "@goboard/shared/components/traffic-chart"
 import { useAutoRefresh, useQuery } from "@goboard/shared/hooks/use-query"
 import { DateTime } from "@goboard/shared/lib/date-time"
@@ -31,31 +32,36 @@ export function TrafficReport({ range, today, onRange }: ReportProps) {
   const comparable = Date.parse(from) - count * DAY >= Date.parse(kept)
   const unfinished = to === serverDay
 
-  function note({ compared, previous }: TrafficRank): string | undefined {
+  function details({
+    value,
+    compared,
+    previous,
+  }: TrafficRank): RankDetail[] | undefined {
     if (previous === null) return undefined
+    const rows: RankDetail[] = [
+      { label: t("当前流量"), value: Traffic.format(value) },
+    ]
     const amount = Traffic.format(previous)
     // 今天还没有结束，与昨天全天比较没有意义，只显示数值
     if (count === 1 && unfinished) {
-      return t("昨日全天 {{amount}}", { amount })
+      return [...rows, { label: t("昨日全天"), value: amount }]
     }
-    const change = () => Comparisons.change({ current: compared, previous })
     if (unfinished) {
-      const current = Traffic.format(compared)
-      return previous === 0
-        ? t("截至昨日 {{current}}，上期同期 {{amount}}", { current, amount })
-        : t("截至昨日 {{current}}，上期同期 {{amount}}，{{change}}", {
-            current,
-            amount,
-            change: change(),
-          })
+      rows.push(
+        { label: t("截至昨日"), value: Traffic.format(compared) },
+        { label: t("上期同期"), value: amount }
+      )
+    } else {
+      rows.push({ label: t("此前 {{count}} 天", { count }), value: amount })
     }
-    return previous === 0
-      ? t("此前 {{count}} 天 {{amount}}", { count, amount })
-      : t("此前 {{count}} 天 {{amount}}，{{change}}", {
-          count,
-          amount,
-          change: change(),
-        })
+    if (previous !== 0) {
+      rows.push({
+        label: t("变化率"),
+        value: Comparisons.change({ current: compared, previous }),
+        trend: compared - previous,
+      })
+    }
+    return rows
   }
 
   return (
@@ -87,7 +93,7 @@ export function TrafficReport({ range, today, onRange }: ReportProps) {
             id: row.id,
             name: row.name || t("已删除的节点 #{{id}}", { id: row.id }),
             value: row.value,
-            note: note(row),
+            details: details(row),
             to: row.name && `/servers?detail=${row.id}`,
           })}
         />
@@ -113,7 +119,7 @@ export function TrafficReport({ range, today, onRange }: ReportProps) {
             id: row.id,
             name: row.name,
             value: row.value,
-            note: note(row),
+            details: details(row),
             to: `/users/${row.id}`,
           })}
         />

@@ -11,23 +11,6 @@ import (
 	"time"
 )
 
-const commissionBetween = `-- name: CommissionBetween :one
-SELECT CAST(COALESCE(SUM(amount), 0) AS SIGNED) FROM commission_log
-WHERE created_at >= ? AND created_at < ?
-`
-
-type CommissionBetweenParams struct {
-	FromTime time.Time
-	ToTime   time.Time
-}
-
-func (q *Queries) CommissionBetween(ctx context.Context, arg CommissionBetweenParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, commissionBetween, arg.FromTime, arg.ToTime)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const countNewUsers = `-- name: CountNewUsers :one
 SELECT COUNT(*) FROM user WHERE created_at >= ? AND created_at < ?
 `
@@ -504,22 +487,6 @@ func (q *Queries) TopTrafficUsers(ctx context.Context, arg TopTrafficUsersParams
 		return nil, err
 	}
 	return items, nil
-}
-
-const totalTraffic = `-- name: TotalTraffic :one
-SELECT CAST(COALESCE(SUM(upload), 0) AS SIGNED) AS upload, CAST(COALESCE(SUM(download), 0) AS SIGNED) AS download FROM stat_server
-`
-
-type TotalTrafficRow struct {
-	Upload   int64
-	Download int64
-}
-
-func (q *Queries) TotalTraffic(ctx context.Context) (TotalTrafficRow, error) {
-	row := q.db.QueryRowContext(ctx, totalTraffic)
-	var i TotalTrafficRow
-	err := row.Scan(&i.Upload, &i.Download)
-	return i, err
 }
 
 const usersTraffic = `-- name: UsersTraffic :many

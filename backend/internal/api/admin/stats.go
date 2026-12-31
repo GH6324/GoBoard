@@ -19,7 +19,6 @@ type overview struct {
 	Today              string             `json:"today"`
 	TodayRevenue       service.Comparison `json:"today_revenue"`
 	MonthRevenue       service.Comparison `json:"month_revenue"`
-	MonthCommission    service.Comparison `json:"month_commission"`
 	NewUsers           service.Comparison `json:"new_users"`
 	NewUsersDaily      []int64            `json:"new_users_daily"`
 	TrafficDaily       []int64            `json:"traffic_daily"`
@@ -34,7 +33,6 @@ type overview struct {
 	OnlineServerCount  int                `json:"online_server_count"`
 	TodayTraffic       usage              `json:"today_traffic"`
 	MonthTraffic       usage              `json:"month_traffic"`
-	TotalTraffic       usage              `json:"total_traffic"`
 }
 
 func (h *Handler) overview(c *gin.Context) (any, error) {
@@ -43,13 +41,12 @@ func (h *Handler) overview(c *gin.Context) (any, error) {
 		return nil, err
 	}
 	return overview{
-		Today: o.Today.Format(time.DateOnly), TodayRevenue: o.TodayRevenue, MonthRevenue: o.MonthRevenue, MonthCommission: o.MonthCommission, NewUsers: o.NewUsers,
+		Today: o.Today.Format(time.DateOnly), TodayRevenue: o.TodayRevenue, MonthRevenue: o.MonthRevenue, NewUsers: o.NewUsers,
 		NewUsersDaily: o.NewUsersDaily[:], TrafficDaily: o.TrafficDaily[:],
 		WaitingTickets: o.WaitingTickets, PendingCommissions: o.PendingCommissions, PendingWithdrawals: o.PendingWithdrawals,
 		UserCount: o.Users.Total, ActiveUserCount: o.Users.Active, OnlineUserCount: o.OnlineUsers, OnlineDeviceCount: o.OnlineDevices,
 		ServerCount: o.Servers, OnlineServerCount: o.OnlineServers,
 		TodayTraffic: usage{o.TodayTraffic.Upload, o.TodayTraffic.Download}, MonthTraffic: usage{o.MonthTraffic.Upload, o.MonthTraffic.Download},
-		TotalTraffic: usage(o.TotalTraffic),
 	}, nil
 }
 

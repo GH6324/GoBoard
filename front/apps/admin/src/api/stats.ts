@@ -5,7 +5,7 @@ import type { TrafficDay } from "@goboard/shared/lib/traffic-series"
 
 import { client } from "./client"
 
-// 本期截至现在，以及上期截至同一时刻的数值
+// 本期截至现在，以及用于比较的上期数值
 export interface Comparison {
   current: number
   previous: number
@@ -25,10 +25,10 @@ export class Comparisons {
 export interface Overview {
   // 服务器时区的日期
   today: string
+  // previous 分别为昨天全天、上月整月
   today_revenue: Comparison
   month_revenue: Comparison
-  // 本月发放的佣金
-  month_commission: Comparison
+  // previous 为上月截至同一时刻
   new_users: Comparison
   // 含今天在内的近 30 天，按服务器日期升序，流量为上下行之和
   new_users_daily: number[]
@@ -45,7 +45,6 @@ export interface Overview {
   online_server_count: number
   today_traffic: { upload: number; download: number }
   month_traffic: { upload: number; download: number }
-  total_traffic: { upload: number; download: number }
 }
 
 export interface RevenueDay {

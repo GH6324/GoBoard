@@ -95,7 +95,10 @@ export function RevenueReport({
             id,
             name: email,
             value: amount,
-            note: t("付款 {{count}} 笔", { count }),
+            details: [
+              { label: t("付款金额"), value: Money.format(amount) },
+              { label: t("付款笔数"), value: I18n.number(count) },
+            ],
             to: `/users/${id}`,
           })}
         />
@@ -110,9 +113,10 @@ export function RevenueReport({
             id,
             name: email,
             value: invitees,
-            note: t("获得佣金 {{amount}}", {
-              amount: Money.format(commission),
-            }),
+            details: [
+              { label: t("邀请的用户"), value: I18n.number(invitees) },
+              { label: t("获得佣金"), value: Money.format(commission) },
+            ],
             to: `/users/${id}`,
           })}
         />

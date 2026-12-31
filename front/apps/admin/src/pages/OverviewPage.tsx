@@ -11,11 +11,10 @@ import { DateTime } from "@goboard/shared/lib/date-time"
 import { useAutoRefresh, useQuery } from "@goboard/shared/hooks/use-query"
 import { I18n, t } from "@goboard/shared/lib/i18n"
 import { Money } from "@goboard/shared/lib/money"
+import { DaySeries } from "@goboard/shared/lib/traffic-series"
 import { Traffic } from "@goboard/shared/lib/units"
 import {
   Activity,
-  ArrowDown,
-  ArrowUp,
   ChevronRight,
   Coins,
   Percent,
@@ -31,11 +30,11 @@ import { Link } from "react-router"
 import {
   Comparisons,
   statsApi,
-  type Comparison,
   type Overview,
   type RevenueDay,
 } from "../api/stats"
 import { useListParams } from "../use-list-params"
+import { DayChart } from "./DayChart"
 import { RevenueReport, revenuePeriods } from "./RevenueReport"
 import { TrafficReport } from "./TrafficReport"
 
@@ -125,13 +124,17 @@ function Highlights({ data }: { data: Overview }) {
         icon={Coins}
         label={t("今日收入")}
         value={Money.format(data.today_revenue.current)}
-        hint={<Change amount={data.today_revenue} yesterday />}
+        hint={t("昨日收入 {{amount}}", {
+          amount: Money.format(data.today_revenue.previous),
+        })}
       />
       <Highlight
         icon={Wallet}
         label={t("本月收入")}
         value={Money.format(data.month_revenue.current)}
-        hint={<Change amount={data.month_revenue} />}
+        hint={t("上月收入 {{amount}}", {
+          amount: Money.format(data.month_revenue.previous),
+        })}
       />
       <Highlight
         icon={Users}
@@ -192,38 +195,6 @@ function Highlight({
   )
 }
 
-function Change({
-  amount,
-  yesterday = false,
-}: {
-  amount: Comparison
-  yesterday?: boolean
-}) {
-  if (amount.previous === 0) {
-    const value = Money.format(0)
-    return yesterday
-      ? t("昨日同一时间为 {{value}}", { value })
-      : t("上月同期为 {{value}}", { value })
-  }
-  const change = Comparisons.change(amount)
-  const description = yesterday
-    ? t("较昨日同一时间 {{change}}", { change })
-    : t("较上月同期 {{change}}", { change })
-  const up = amount.current > amount.previous
-  const Arrow = up ? ArrowUp : ArrowDown
-  return (
-    <>
-      <span className="sr-only">{description}</span>
-      <span aria-hidden title={description} className="text-muted-foreground">
-        {amount.current !== amount.previous && (
-          <Arrow className="inline size-4 align-text-bottom" />
-        )}
-        {change}
-      </span>
-    </>
-  )
-}
-
 function Pending({ data }: { data: Overview }) {
   const rows = [
     [
@@ -274,105 +245,93 @@ function Summaries({ data }: { data: Overview }) {
   const users = data.new_users
   const traffic = data.traffic_daily
   const peak = Math.max(...traffic, 1)
+  const days = DaySeries.fill<{ date: string }>(
+    [],
+    traffic.length,
+    (date) => ({ date }),
+    data.today
+  ).map(({ date }) => date)
   return (
-    <>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:gap-5">
-        <Card className="px-5">
-          <h2 className="text-lg font-semibold">{t("用户统计")}</h2>
-          <ul className="grid grid-cols-2 gap-4">
-            <Metric
-              label={t("用户总数")}
-              value={I18n.number(data.user_count)}
-              hint={t("有效用户 {{number}}", {
-                number: I18n.number(data.active_user_count),
-              })}
-            />
-            <Metric
-              label={t("本月新增用户")}
-              value={I18n.number(users.current)}
-              hint={
-                users.previous === 0
-                  ? t("上月同期为 {{value}}", { value: I18n.number(0) })
-                  : t("较上月同期 {{change}}", {
-                      change: Comparisons.change(users),
-                    })
-              }
-            />
-          </ul>
-          <div
-            className="relative mt-auto h-20 opacity-75"
-            title={t("近 30 天每日新增用户")}
-            role="img"
-            aria-label={t("近 30 天每日新增用户")}
-          >
-            <Area values={data.new_users_daily} />
-          </div>
-        </Card>
-        <Card className="px-5">
-          <h2 className="text-lg font-semibold">{t("流量统计")}</h2>
-          <ul className="grid grid-cols-2 gap-4">
-            <Metric
-              label={t("本月上传")}
-              value={Traffic.format(data.month_traffic.upload)}
-              hint={t("今日 {{value}}", {
-                value: Traffic.format(data.today_traffic.upload),
-              })}
-            />
-            <Metric
-              label={t("本月下载")}
-              value={Traffic.format(data.month_traffic.download)}
-              hint={t("今日 {{value}}", {
-                value: Traffic.format(data.today_traffic.download),
-              })}
-            />
-          </ul>
-          <div
-            role="img"
-            title={t("近 {{count}} 天流量", { count: 30 })}
-            aria-label={t("近 {{count}} 天流量", { count: 30 })}
-            className="mt-auto flex h-20 items-end gap-1.5"
-            dir="ltr"
-          >
-            {traffic.map((value, index) => (
-              <span
-                key={index}
-                className="flex-1 rounded-t-xs bg-primary/60"
-                style={{ height: `${(value / peak) * 100}%` }}
-              />
-            ))}
-          </div>
-        </Card>
-      </div>
-      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gap-5">
-        <li>
-          <Card className="h-full px-5">
-            <div>
-              {t("本月发放佣金")}{" "}
-              <strong>{Money.format(data.month_commission.current)}</strong>{" "}
-              <Change amount={data.month_commission} />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:gap-5">
+      <Card className="px-5">
+        <h2 className="text-lg font-semibold">{t("用户统计")}</h2>
+        <ul className="grid grid-cols-2 gap-4">
+          <Metric
+            label={t("用户总数")}
+            value={I18n.number(data.user_count)}
+            hint={t("有效用户 {{number}}", {
+              number: I18n.number(data.active_user_count),
+            })}
+          />
+          <Metric
+            label={t("本月新增用户")}
+            value={I18n.number(users.current)}
+            hint={
+              users.previous === 0
+                ? t("上月同期为 {{value}}", { value: I18n.number(0) })
+                : t("较上月同期 {{change}}", {
+                    change: Comparisons.change(users),
+                  })
+            }
+          />
+        </ul>
+        <DayChart
+          label={t("近 30 天每日新增用户")}
+          name={t("新增用户")}
+          days={days}
+          values={data.new_users_daily}
+          format={(value) => I18n.number(value)}
+          className="mt-auto h-20"
+        >
+          {() => (
+            <div className="absolute inset-0 opacity-75">
+              <Area values={data.new_users_daily} />
             </div>
-          </Card>
-        </li>
-        <li>
-          <Card className="h-full px-5">
-            <div>
-              {t("累计总流量")}{" "}
-              <strong>
-                {Traffic.format(
-                  data.total_traffic.upload + data.total_traffic.download
-                )}
-              </strong>{" "}
-              <span className="text-muted-foreground">
-                {t("上传 {{upload}}，下载 {{download}}", {
-                  upload: Traffic.format(data.total_traffic.upload),
-                  download: Traffic.format(data.total_traffic.download),
-                })}
-              </span>
+          )}
+        </DayChart>
+      </Card>
+      <Card className="px-5">
+        <h2 className="text-lg font-semibold">{t("流量统计")}</h2>
+        <ul className="grid grid-cols-2 gap-4">
+          <Metric
+            label={t("本月上传")}
+            value={Traffic.format(data.month_traffic.upload)}
+            hint={t("今日 {{value}}", {
+              value: Traffic.format(data.today_traffic.upload),
+            })}
+          />
+          <Metric
+            label={t("本月下载")}
+            value={Traffic.format(data.month_traffic.download)}
+            hint={t("今日 {{value}}", {
+              value: Traffic.format(data.today_traffic.download),
+            })}
+          />
+        </ul>
+        <DayChart
+          bars
+          label={t("近 {{count}} 天流量", { count: 30 })}
+          name={t("流量")}
+          days={days}
+          values={traffic}
+          format={Traffic.format}
+          className="mt-auto h-20"
+        >
+          {(selected) => (
+            <div className="flex h-full items-end">
+              {traffic.map((value, index) => (
+                <div key={index} className="flex h-full flex-1 items-end px-[3px]">
+                  <div
+                    className={`w-full rounded-t-xs ${index === selected ? "bg-primary" : "bg-primary/60"}`}
+                    style={{ height: `${(value / peak) * 100}%` }}
+                  />
+                </div>
+              ))}
             </div>
-          </Card>
-        </li>
-      </ul>
-    </>
+          )}
+        </DayChart>
+      </Card>
+    </div>
   )
 }
 
@@ -414,31 +373,42 @@ function RevenueTrend({ days }: { days: RevenueDay[] }) {
           <span key={tick}>{Money.format(tick)}</span>
         ))}
       </div>
-      <div className="relative me-4 h-44 sm:h-52">
-        {ticks.map((tick) => (
-          <span
-            key={tick}
-            className="absolute inset-x-0 border-t border-dashed"
-            style={{ bottom: `${(tick / peak) * 100}%` }}
-          />
-        ))}
-        <Area values={values} peak={peak} />
-        {days.map((day, i) =>
-          last <= 30 || i === last ? (
-            <span
-              key={day.date}
-              title={
-                DateTime.formatDay(day.date) + " " + Money.format(day.revenue)
-              }
-              className="absolute size-2 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-primary bg-card"
-              style={{
-                left: last ? `${(i / last) * 100}%` : "50%",
-                bottom: `${(day.revenue / peak) * 100}%`,
-              }}
-            />
-          ) : null
+      <DayChart
+        // 范围变化后不保留选中的日期
+        key={`${days[0]!.date}_${days[last]!.date}`}
+        label={t("收入趋势")}
+        name={t("收入")}
+        days={days.map((day) => day.date)}
+        values={values}
+        peak={peak}
+        format={Money.format}
+        className="me-4 h-44 sm:h-52"
+      >
+        {() => (
+          <>
+            {ticks.map((tick) => (
+              <span
+                key={tick}
+                className="absolute inset-x-0 border-t border-dashed"
+                style={{ bottom: `${(tick / peak) * 100}%` }}
+              />
+            ))}
+            <Area values={values} peak={peak} />
+            {days.map((day, i) =>
+              last <= 30 || i === last ? (
+                <span
+                  key={day.date}
+                  className="absolute size-2 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-primary bg-card"
+                  style={{
+                    left: last ? `${(i / last) * 100}%` : "50%",
+                    bottom: `${(day.revenue / peak) * 100}%`,
+                  }}
+                />
+              ) : null
+            )}
+          </>
         )}
-      </div>
+      </DayChart>
       <div className="col-start-2 me-4 flex justify-between">
         {Array.from({ length: marks + 1 }, (_, i) => {
           const date = days[Math.round((i * last) / (marks || 1))]!.date
