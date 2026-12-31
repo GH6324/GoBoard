@@ -14,6 +14,8 @@ import (
 
 const (
 	sessionTTL = 7 * 24 * time.Hour
+	// appSessionTTL 用于 App，它们只保存在用户自己的设备上
+	appSessionTTL = 90 * 24 * time.Hour
 	// sessionTouchInterval 是更新最近活动时间的最小间隔，避免每个请求都写数据库
 	sessionTouchInterval = 5 * time.Minute
 )
@@ -21,6 +23,16 @@ const (
 // Client 是发起请求的设备。
 type Client struct {
 	IP, UserAgent string
+	// App 表示通过 App 使用的接口登录
+	App bool
+}
+
+// sessionTTL 是登录后的有效期。
+func (c Client) sessionTTL() time.Duration {
+	if c.App {
+		return appSessionTTL
+	}
+	return sessionTTL
 }
 
 // Session 是新建立的会话的凭据。
@@ -41,7 +53,7 @@ func (a *Accounts) startSession(ctx context.Context, aud auth.Audience, user *db
 // createSession 在事务内建立会话。version 是校验凭据时账号的 token_version，之后改过密码或被封禁时拒绝。
 func (a *Accounts) createSession(ctx context.Context, q *db.Queries, aud auth.Audience, userID int64, version int32, client Client) (*Session, error) {
 	now := time.Now().UTC().Truncate(time.Second)
-	expiresAt := now.Add(sessionTTL)
+	expiresAt := now.Add(client.sessionTTL())
 	n, err := q.MarkLogin(ctx, db.MarkLoginParams{Now: &now, ID: userID, TokenVersion: version})
 	if err != nil {
 		return nil, err

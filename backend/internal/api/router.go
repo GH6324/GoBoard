@@ -14,7 +14,9 @@ import (
 	"goboard/internal/api/admin"
 	"goboard/internal/api/client"
 	"goboard/internal/api/soga"
+	"goboard/internal/api/sogaclient"
 	"goboard/internal/api/user"
+	"goboard/internal/api/xboardclient"
 	"goboard/internal/auth"
 	"goboard/internal/httpx"
 	"goboard/internal/online"
@@ -165,6 +167,10 @@ func New(ctx context.Context, s *store.Store, jwtSecret []byte, trustedProxies [
 		Notices: notices, Knowledge: knowledge, Tickets: tickets, GiftCards: giftCards, Invites: invites, Commissions: commissions, Withdrawals: withdrawals,
 		TelegramBot: bot, Telegram: telegram,
 	}).Register(r.Group("/api/v1/user"))
+	(&sogaclient.Handler{
+		Accounts: accounts, Orders: orders, Payments: payments, Settings: settings, Stats: stats, Subscriptions: subscriptions, Tracker: tracker,
+		Notices: notices, Knowledge: knowledge, Tickets: tickets, GiftCards: giftCards, Invites: invites, Commissions: commissions, Withdrawals: withdrawals,
+	}).Register(r.Group("/soga-client/api/v1"))
 	system := service.NewSystem(s, jobs, scheduler, mailer, backups, trafficQueue)
 	(&admin.Handler{
 		Accounts: accounts, Users: users, Batches: batches, Resets: resets, Catalog: catalog, Orders: orders, Settings: settings, Stats: stats, Jobs: jobs, Logs: logs,
@@ -173,7 +179,13 @@ func New(ctx context.Context, s *store.Store, jwtSecret []byte, trustedProxies [
 		Backups: backups, System: system,
 		Commissions: commissions, Withdrawals: withdrawals, TelegramBot: bot,
 	}).Register(r.Group("/api/v1/admin"))
-	(&client.Handler{Subscriptions: subscriptions, Settings: settings}).Register(r)
+	subscribe := &client.Handler{Subscriptions: subscriptions, Settings: settings}
+	subscribe.Register(r)
+	(&xboardclient.Handler{
+		Accounts: accounts, Orders: orders, Payments: payments, Settings: settings, Stats: stats, Subscriptions: subscriptions, Tracker: tracker,
+		Notices: notices, Knowledge: knowledge, Tickets: tickets, GiftCards: giftCards, Invites: invites, Commissions: commissions, Withdrawals: withdrawals,
+		Subscribe: subscribe,
+	}).Register(r.Group("/xboard-client/api/v1"))
 	soga.NewHandler(nodes, loads, tracker).Register(r)
 	return &App{
 		Handler: r, Accounts: accounts, Settings: settings, Resets: resets, Catalog: catalog, Orders: orders, Jobs: jobs, Scheduler: scheduler,

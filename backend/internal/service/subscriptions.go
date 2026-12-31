@@ -124,6 +124,20 @@ func (s *Subscriptions) Render(ctx context.Context, user *db.User, client subscr
 	return Subscription{body, contentType}, err
 }
 
+// AppServers 返回 soga-client 使用的节点，用户不可用时为空。
+func (s *Subscriptions) AppServers(ctx context.Context, user *db.User) ([]map[string]any, error) {
+	if StatusOf(user, time.Now()) != StatusActive {
+		return []map[string]any{}, nil
+	}
+	servers, err := s.Servers(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	settings := s.settings.Get().Subscribe
+	r := &subscribe.Request{User: user, Servers: servers, ShowProtocol: settings.ShowProtocolInName, ShowTags: settings.ShowTagsInName}
+	return r.SogaClient(), nil
+}
+
 func usageNotes(u *db.User, now time.Time) []string {
 	notes := []string{"剩余流量：" + mailBytes(max(0, u.TrafficLimit-u.Upload-u.Download))}
 	if u.NextResetAt != nil && u.NextResetAt.After(now) {

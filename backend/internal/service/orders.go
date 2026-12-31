@@ -86,6 +86,14 @@ type Quote struct {
 // AccountBalance 是用户下单前的余额。
 func (q *Quote) AccountBalance() int64 { return q.user.Balance }
 
+// Coupon 是使用的优惠券，没有时为 nil。
+func (q *Quote) Coupon() *db.Coupon { return q.coupon }
+
+// Expected 返回以本次结果下单时要确认的金额。
+func (q *Quote) Expected() ExpectedQuote {
+	return ExpectedQuote{Type: q.Type, Price: q.Price, CouponDiscount: q.CouponDiscount, UserDiscount: q.UserDiscount, Surplus: q.Surplus}
+}
+
 // matches 检查计算结果不比用户确认的差。价格和折扣相同时，应付金额只取决于折抵；
 // 折抵随时间减少，因此允许比确认时少 1%。
 func (q *Quote) matches(e ExpectedQuote) bool {

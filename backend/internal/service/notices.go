@@ -101,6 +101,16 @@ func (n *Notices) Sort(ctx context.Context, ids []int64) error {
 	})
 }
 
+// VisibleContents 与 Visible 相同，但包含正文。
+func (n *Notices) VisibleContents(ctx context.Context, page httpx.Page) ([]db.Notice, int64, error) {
+	total, err := n.store.CountVisibleNotices(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := n.store.VisibleNoticeContents(ctx, db.VisibleNoticeContentsParams{Limit: page.Limit, Offset: page.Offset})
+	return rows, total, err
+}
+
 // Visible 分页返回用户能看到的公告。
 func (n *Notices) Visible(ctx context.Context, page httpx.Page) ([]db.VisibleNoticesRow, int64, error) {
 	total, err := n.store.CountVisibleNotices(ctx)

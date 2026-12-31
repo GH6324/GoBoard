@@ -359,14 +359,15 @@ func (r *importRun) importGroups() error {
 
 // legacyPeriod 返回旧面板的周期，Xboard 使用的名称与本程序相同。没有对应的周期时返回 false，如充值。
 func legacyPeriod(name string) (billing.Period, bool) {
-	if period, ok := legacyPeriods[name]; ok {
+	if period, ok := LegacyPeriods[name]; ok {
 		return period, true
 	}
 	period := billing.Period(name)
 	return period, period.Valid()
 }
 
-var legacyPeriods = map[string]billing.Period{
+// LegacyPeriods 是周期在旧面板中的名称，Xboard 的用户接口也使用它们。
+var LegacyPeriods = map[string]billing.Period{
 	"month_price": billing.Monthly, "quarter_price": billing.Quarterly, "half_year_price": billing.HalfYearly, "year_price": billing.Yearly,
 	"two_year_price": billing.TwoYearly, "three_year_price": billing.ThreeYearly, "onetime_price": billing.Onetime, "reset_price": billing.ResetTraffic,
 }
@@ -387,7 +388,7 @@ func legacyPrices(row legacy.Row) (billing.Prices, error) {
 			prices[period] = cents
 		}
 	} else {
-		for column, period := range legacyPeriods {
+		for column, period := range LegacyPeriods {
 			if cents := row.Optional(column); cents != nil {
 				prices[period] = *cents
 			}

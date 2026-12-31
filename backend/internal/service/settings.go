@@ -540,7 +540,7 @@ func (s *SafeSettings) CaptchaSiteKey() string {
 }
 
 // apiPaths 是后端接口和静态文件占用的第一段路径。
-var apiPaths = []string{"api", "node", "healthz", "assets", "admin"}
+var apiPaths = []string{"api", "node", "soga-client", "xboard-client", "healthz", "assets", "admin"}
 
 // userPages 是用户端页面的第一段路径，与 front/apps/user/src/App.tsx 一致，由测试检查。
 var userPages = []string{"", "login", "logout", "register", "forgot-password", "mail-login", "servers", "account", "notices", "knowledge", "tickets", "plans", "orders", "invites", "gift-cards", "traffic"}

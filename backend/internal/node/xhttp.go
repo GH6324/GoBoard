@@ -85,13 +85,14 @@ func (r *Range) UnmarshalJSON(b []byte) error {
 	default:
 		return fmt.Errorf("区间类型不正确：%T", v)
 	}
-	if _, _, ok := r.bounds(); *r != "" && !ok {
+	if _, _, ok := r.Bounds(); *r != "" && !ok {
 		return fmt.Errorf("区间格式不正确：%s", *r)
 	}
 	return nil
 }
 
-func (r Range) bounds() (from, to int64, ok bool) {
+// Bounds 返回区间的两端，为空或格式不正确时 ok 为 false。
+func (r Range) Bounds() (from, to int64, ok bool) {
 	low, high, ranged := strings.Cut(string(r), "-")
 	if !ranged {
 		high = low
@@ -174,7 +175,7 @@ func (x *XHTTPExtra) validate(mode string) error {
 	}
 	// 客户端不接受上限为 0 的这几项
 	for _, r := range []Range{x.XPaddingBytes, x.ScMaxEachPostBytes, x.ScMinPostsIntervalMs} {
-		if from, _, _ := r.bounds(); r != "" && from == 0 {
+		if from, _, _ := r.Bounds(); r != "" && from == 0 {
 			return httpx.Invalid("XHTTP 附加参数中，xPaddingBytes、scMaxEachPostBytes、scMinPostsIntervalMs 应大于 0")
 		}
 	}

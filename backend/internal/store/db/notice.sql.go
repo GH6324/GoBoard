@@ -281,6 +281,53 @@ func (q *Queries) VisibleNotice(ctx context.Context, id int64) (Notice, error) {
 	return i, err
 }
 
+const visibleNoticeContents = `-- name: VisibleNoticeContents :many
+SELECT id, title, content, image_url, tags, popup, visible, sort, created_at, updated_at
+FROM notice
+WHERE visible
+ORDER BY sort, id DESC
+LIMIT ? OFFSET ?
+`
+
+type VisibleNoticeContentsParams struct {
+	Limit  int32
+	Offset int32
+}
+
+func (q *Queries) VisibleNoticeContents(ctx context.Context, arg VisibleNoticeContentsParams) ([]Notice, error) {
+	rows, err := q.db.QueryContext(ctx, visibleNoticeContents, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Notice{}
+	for rows.Next() {
+		var i Notice
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Content,
+			&i.ImageUrl,
+			&i.Tags,
+			&i.Popup,
+			&i.Visible,
+			&i.Sort,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const visibleNotices = `-- name: VisibleNotices :many
 SELECT id, title, image_url, tags, created_at, updated_at
 FROM notice

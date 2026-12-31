@@ -9,6 +9,15 @@ import { siteApi } from "./api/site"
 import { App } from "./App"
 import { SiteDocument } from "./site-document"
 
+// 旧面板和 App 中的邀请链接形如 /#/register?code=…
+if (location.hash.startsWith("#/register?")) {
+  history.replaceState(
+    null,
+    "",
+    import.meta.env.BASE_URL + location.hash.slice(2)
+  )
+}
+
 const locales = import.meta.glob<Messages>("./locales/*.json", {
   import: "default",
 })

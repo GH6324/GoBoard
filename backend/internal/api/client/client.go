@@ -27,8 +27,11 @@ func (h *Handler) Register(r *gin.Engine) {
 	private.GET("", func(c *gin.Context) { h.subscribe(c, c.Param("token")) })
 	private.GET("/app-version", httpx.Handler(h.appVersion).Gin)
 	// Xboard 与 v2board 的订阅地址，从它们迁移来的用户不需要重新导入订阅
-	r.GET("/api/v1/client/subscribe", func(c *gin.Context) { h.subscribe(c, c.Query("token")) })
+	r.GET("/api/v1/client/subscribe", h.Legacy)
 }
+
+// Legacy 按 Xboard 与 v2board 的格式返回订阅，令牌在参数 token 中。
+func (h *Handler) Legacy(c *gin.Context) { h.subscribe(c, c.Query("token")) }
 
 func (h *Handler) checkPath(c *gin.Context) {
 	if c.Param("path") != h.Settings.Get().Subscribe.Path {

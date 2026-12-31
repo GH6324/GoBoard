@@ -311,11 +311,36 @@ type PaymentOffer struct {
 	previous *db.PaymentCheckout
 }
 
+// usable 判断能否用于付款，并返回汇率。
+func (p *Payments) usable(m *PaymentMethod) (rate string, ok bool) {
+	site := p.settings.Get().Site
+	rate, ok = m.rate(site.Currency)
+	return rate, ok && site.SiteURL != ""
+}
+
+// Available 返回可以用于付款的支付方式。
+func (p *Payments) Available(ctx context.Context) ([]*PaymentMethod, error) {
+	rows, err := p.store.EnabledPayments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []*PaymentMethod
+	for i := range rows {
+		m, err := newPaymentMethod(&rows[i])
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := p.usable(m); ok {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 // offer 计算金额，不能使用时返回 nil。checkouts 是订单已发起的支付，最近的在前。
 func (p *Payments) offer(m *PaymentMethod, order *db.Order, checkouts []db.PaymentCheckout) *PaymentOffer {
-	site := p.settings.Get().Site
-	rate, ok := m.rate(site.Currency)
-	if !ok || site.SiteURL == "" {
+	rate, ok := p.usable(m)
+	if !ok {
 		return nil
 	}
 	out := &PaymentOffer{PaymentMethod: m, Handling: m.fee(order.TotalAmount), Converted: rate != ""}
@@ -337,7 +362,7 @@ func (p *Payments) Offers(ctx context.Context, userID int64, orderNo string) ([]
 	if err != nil || order.Status != billing.OrderPending {
 		return nil, err
 	}
-	rows, err := p.store.EnabledPayments(ctx)
+	methods, err := p.Available(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -346,11 +371,7 @@ func (p *Payments) Offers(ctx context.Context, userID int64, orderNo string) ([]
 		return nil, err
 	}
 	var out []*PaymentOffer
-	for i := range rows {
-		m, err := newPaymentMethod(&rows[i])
-		if err != nil {
-			return nil, err
-		}
+	for _, m := range methods {
 		if offer := p.offer(m, order, checkouts); offer != nil {
 			out = append(out, offer)
 		}

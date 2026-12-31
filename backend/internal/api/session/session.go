@@ -24,31 +24,35 @@ const (
 )
 
 // Require 只放行持有本端有效令牌的请求。
+func (h *Handler) Require(c *gin.Context) {
+	if err := h.Authenticate(c); err != nil {
+		httpx.Abort(c, err)
+	}
+}
+
+// Authenticate 校验请求的登录令牌，成功后可以使用 Current 等函数。
 //
 // 收完请求体才查询会话：否则可以先发送请求头，等会话注销或账号被封禁后再补完请求体，操作仍会执行。
 // 令牌的签名在读取之前校验，没有登录过的访客不能占用内存。
-func (h *Handler) Require(c *gin.Context) {
+func (h *Handler) Authenticate(c *gin.Context) error {
 	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 	if !ok {
-		httpx.Abort(c, httpx.ErrUnauthorized)
-		return
+		return httpx.ErrUnauthorized
 	}
 	claims, err := h.Accounts.Claims(h.Audience, token)
 	if err != nil {
-		httpx.Abort(c, err)
-		return
+		return err
 	}
 	if err := httpx.ReadBody(c); err != nil {
-		httpx.Abort(c, err)
-		return
+		return err
 	}
 	user, err := h.Accounts.Verify(c.Request.Context(), h.Audience, claims, c.ClientIP())
 	if err != nil {
-		httpx.Abort(c, err)
-		return
+		return err
 	}
 	c.Set(userKey, user)
 	c.Set(sessionKey, claims.SessionID)
+	return nil
 }
 
 // Current 返回当前登录的账号，只能在 Require 保护的处理函数里调用。

@@ -49,6 +49,17 @@ func (q *Queries) CloseUserTicket(ctx context.Context, arg CloseUserTicketParams
 	return result.RowsAffected()
 }
 
+const countOpenTickets = `-- name: CountOpenTickets :one
+SELECT COUNT(*) FROM ticket WHERE user_id = ? AND status = 'open'
+`
+
+func (q *Queries) CountOpenTickets(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countOpenTickets, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countTicketMessages = `-- name: CountTicketMessages :one
 SELECT COUNT(*) FROM ticket_message WHERE ticket_id = ?
 `

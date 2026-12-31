@@ -139,6 +139,12 @@ func (h Handler) Gin(c *gin.Context) {
 
 // Abort 终止请求并返回错误。
 func Abort(c *gin.Context, err error) {
+	e, message := Describe(c, err)
+	c.AbortWithStatusJSON(e.Status, gin.H{"error": gin.H{"code": e.Code, "message": message}})
+}
+
+// Describe 返回 err 对应的可以告知客户端的错误，以及翻译成请求语言的说明。其他错误写入日志，视为 ErrInternal。
+func Describe(c *gin.Context, err error) (*Error, string) {
 	var e *Error
 	if !errors.As(err, &e) {
 		ctx := c.Request.Context()
@@ -148,8 +154,7 @@ func Abort(c *gin.Context, err error) {
 		}
 		e = ErrInternal
 	}
-	message := e.message(locales.match(c.GetHeader("Accept-Language")))
-	c.AbortWithStatusJSON(e.Status, gin.H{"error": gin.H{"code": e.Code, "message": message}})
+	return e, e.message(locales.match(c.GetHeader("Accept-Language")))
 }
 
 // ReadBody 把请求体读入内存，之后的处理不再等待客户端。超过上限、超时或没有发完时返回 ErrBadRequest。
@@ -183,12 +188,32 @@ func Bind[T any](c *gin.Context) (T, error) {
 }
 
 // ID 读取路径中的 :id。
-func ID(c *gin.Context) (int64, error) {
-	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+func ID(c *gin.Context) (int64, error) { return ParseID(c.Param("id")) }
+
+func ParseID(s string) (int64, error) {
+	id, err := strconv.ParseInt(s, 10, 64)
 	if err != nil || id <= 0 {
 		return 0, ErrNotFound
 	}
 	return id, nil
+}
+
+// Unix 返回时间戳，nil 时为 null。
+func Unix(t *time.Time) *int64 {
+	if t == nil {
+		return nil
+	}
+	out := t.Unix()
+	return &out
+}
+
+// OrNull 把零值写成 null。
+func OrNull[T comparable](v T) *T {
+	var zero T
+	if v == zero {
+		return nil
+	}
+	return &v
 }
 
 // After 读取查询参数 after：只返回 ID 比它大的记录，默认为 0，即全部。
@@ -211,8 +236,18 @@ const maxPage = 10_000
 func NewPage(c *gin.Context) (Page, error) {
 	page, err1 := strconv.Atoi(c.DefaultQuery("page", "1"))
 	size, err2 := strconv.Atoi(c.DefaultQuery("page_size", "20"))
-	if err1 != nil || err2 != nil || page < 1 || page > maxPage || size < 1 || size > 100 {
-		return Page{}, Invalid("分页参数不正确")
+	if err1 != nil || err2 != nil || size > 100 {
+		return Page{}, errPage
+	}
+	return PageOf(int64(page), int64(size))
+}
+
+var errPage = Invalid("分页参数不正确")
+
+// PageOf 返回第 page 页，每页 size 条。
+func PageOf(page, size int64) (Page, error) {
+	if page < 1 || page > maxPage || size < 1 {
+		return Page{}, errPage
 	}
 	return Page{Limit: int32(size), Offset: int32((page - 1) * size)}, nil
 }
