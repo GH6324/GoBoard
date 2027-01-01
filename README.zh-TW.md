@@ -25,6 +25,11 @@
 
 安裝、設定、更新和備份請見 [GoBoard 使用文件](https://www.yougotme.cc/zh-tw/goboard/)。
 
+## 交流與回饋
+
+- Telegram 群組：[@GoBoardGroup](https://t.me/GoBoardGroup)
+- Telegram 頻道：[@GoBoardChannel](https://t.me/GoBoardChannel)
+
 ## 從原始碼編譯
 
 需要 Go 1.27.5 以上、Node.js 22.22 以上和 pnpm 11。

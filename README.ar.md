@@ -27,6 +27,11 @@
 
 للتثبيت والإعداد والتحديث والنسخ الاحتياطي، راجع [توثيق GoBoard](https://www.yougotme.cc/ar/goboard/).
 
+## المجتمع
+
+- مجموعة Telegram: [<span dir="ltr">@GoBoardGroup</span>](https://t.me/GoBoardGroup)
+- قناة Telegram: [<span dir="ltr">@GoBoardChannel</span>](https://t.me/GoBoardChannel)
+
 ## البناء من المصدر
 
 تحتاج إلى Go 1.27.5 أو أحدث، وNode.js 22.22 أو أحدث، وpnpm 11.

@@ -25,6 +25,11 @@ A management panel for proxy services. Users buy plans and get their subscriptio
 
 For installation, setup, updates and backups, see the [GoBoard documentation](https://www.yougotme.cc/en/goboard/).
 
+## Community
+
+- Telegram group: [@GoBoardGroup](https://t.me/GoBoardGroup)
+- Telegram channel: [@GoBoardChannel](https://t.me/GoBoardChannel)
+
 ## Building from source
 
 You need Go 1.27.5 or later, Node.js 22.22 or later and pnpm 11.
